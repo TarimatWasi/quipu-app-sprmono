@@ -1,6 +1,6 @@
 package com.tarimatwasi.quipu.bff.infrastructure.adapter.in.rest.admin.controller;
 
-import com.tarimatwasi.quipu.bff.infrastructure.adapter.in.rest.admin.controller.PaymentsBffController.PaymentResponse;
+import com.tarimatwasi.quipu.bff.infrastructure.adapter.in.rest.admin.controller.PaymentsBffController.QueueItemResponse;
 import com.tarimatwasi.quipu.payment.application.port.in.AdminDashboardUseCase;
 import com.tarimatwasi.quipu.payment.application.port.in.AdminDashboardUseCase.DashboardView;
 import com.tarimatwasi.quipu.shared.masking.IdMasker;
@@ -22,13 +22,13 @@ public class AdminDashboardBffController {
     this.ids = ids;
   }
 
-  /** The summary of today; the vouchers are PaymentSummary, without their URL. */
+  /** The summary of today; the vouchers are rows of the review queue (PaymentQueueItem). */
   public record DashboardResponse(
       int paymentsUpToDate,
       int paymentsUnderReview,
       int paymentsPending,
       int paymentsOverdue,
-      List<PaymentResponse> pendingVouchers,
+      List<QueueItemResponse> pendingVouchers,
       long pendingVouchersTotal) {
     static DashboardResponse of(DashboardView view, IdMasker ids) {
       return new DashboardResponse(
@@ -36,7 +36,7 @@ public class AdminDashboardBffController {
           view.paymentsUnderReview(),
           view.paymentsPending(),
           view.paymentsOverdue(),
-          view.pendingVouchers().stream().map(p -> PaymentResponse.of(p, ids)).toList(),
+          view.pendingVouchers().stream().map(p -> QueueItemResponse.of(p, ids)).toList(),
           view.pendingVouchersTotal());
     }
   }

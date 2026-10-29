@@ -9,17 +9,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tarimatwasi.quipu.payment.application.port.in.AdminDashboardUseCase.DashboardView;
-import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.PaymentView;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.GuestKind;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.PaymentState;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.QueueItemView;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort.ContractInfo;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentRepositoryPort;
-import com.tarimatwasi.quipu.payment.application.port.out.PaymentRepositoryPort.StoredPayment;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentStayPort;
 import com.tarimatwasi.quipu.payment.domain.ContractTerms;
 import com.tarimatwasi.quipu.payment.domain.Payment;
 import com.tarimatwasi.quipu.payment.domain.PaymentStatus;
 import com.tarimatwasi.quipu.payment.domain.StayTerms;
-import com.tarimatwasi.quipu.payment.domain.VoucherType;
 import com.tarimatwasi.quipu.shared.paging.CursorPage;
 import com.tarimatwasi.quipu.shared.paging.PageQuery;
 import com.tarimatwasi.quipu.support.MutableClock;
@@ -51,9 +52,10 @@ class AdminDashboardServiceTest {
   @Mock PaymentRepositoryPort payments;
   @Mock PaymentContractPort contracts;
   @Mock PaymentStayPort stays;
+  @Mock ManagePaymentsUseCase queue;
 
   private AdminDashboardService service() {
-    return new AdminDashboardService(payments, contracts, stays, clock);
+    return new AdminDashboardService(payments, contracts, stays, queue, clock);
   }
 
   private static ContractInfo contract(long id, String start, int paymentDay, int graceDays) {
@@ -73,17 +75,21 @@ class AdminDashboardServiceTest {
     return new Payment(id, 2L, null, stayId, null, BigDecimal.TEN, null, status, null, null, null);
   }
 
-  private static StoredPayment stored(long id) {
-    return new StoredPayment(
-        new Payment(
-            id, 3L, null, 9L, null, BigDecimal.TEN, null, PaymentStatus.PENDING, null, null, null),
-        "vouchers/" + id,
-        VoucherType.PDF,
+  private static QueueItemView row(long id) {
+    return new QueueItemView(
+        id,
+        3L,
+        "Ana Quispe",
+        "12345678",
+        GuestKind.CONTRACT,
+        "201",
+        OCTOBER,
+        PaymentState.PENDING,
         Instant.parse("2026-10-01T00:00:00Z").plusSeconds(id));
   }
 
   private void noPendingVouchers() {
-    when(payments.findQueue(any(), any())).thenReturn(new CursorPage<>(List.of(), null));
+    when(queue.list(any(), any())).thenReturn(new CursorPage<>(List.of(), null));
     when(payments.countByStatus(PaymentStatus.PENDING)).thenReturn(0L);
   }
 
@@ -197,20 +203,19 @@ class AdminDashboardServiceTest {
   void thePendingVouchersAreThePageOfTheQueueOfTheOldestTwentyWithTheirTotal() {
     noContracts();
     noStays();
-    List<StoredPayment> oldest = LongStream.rangeClosed(1, 20).mapToObj(id -> stored(id)).toList();
-    when(payments.findQueue(any(), any())).thenReturn(new CursorPage<>(oldest, "next"));
+    List<QueueItemView> oldest = LongStream.rangeClosed(1, 20).mapToObj(id -> row(id)).toList();
+    when(queue.list(any(), any())).thenReturn(new CursorPage<>(oldest, "next"));
     when(payments.countByStatus(PaymentStatus.PENDING)).thenReturn(23L);
 
     DashboardView view = service().dashboard();
 
-    ArgumentCaptor<@Nullable PaymentStatus> status = ArgumentCaptor.captor();
+    // TAR-236: the rows of the review queue (A5), so each one says whose voucher it is.
+    ArgumentCaptor<@Nullable PaymentState> status = ArgumentCaptor.captor();
     ArgumentCaptor<PageQuery> page = ArgumentCaptor.captor();
-    verify(payments).findQueue(status.capture(), page.capture());
-    assertThat(status.getValue()).isEqualTo(PaymentStatus.PENDING);
+    verify(queue).list(status.capture(), page.capture());
+    assertThat(status.getValue()).isEqualTo(PaymentState.PENDING);
     assertThat(page.getValue()).isEqualTo(new PageQuery(null, 20));
-    assertThat(view.pendingVouchers())
-        .extracting(PaymentView::id)
-        .containsExactlyElementsOf(LongStream.rangeClosed(1, 20).boxed().toList());
+    assertThat(view.pendingVouchers()).isEqualTo(oldest);
     assertThat(view.pendingVouchersTotal()).isEqualTo(23L);
   }
 

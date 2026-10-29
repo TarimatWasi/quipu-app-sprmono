@@ -179,6 +179,12 @@ class AdminDashboardContractTest extends PaymentsContractSupport {
             .andExpect(jsonPath("$.pendingVouchers[0].status").value("PENDING"))
             .andExpect(
                 jsonPath("$.pendingVouchers[0].guestId").value(id(IdKind.GUEST, contractGuest)))
+            // TAR-236: the row of the review queue says whose voucher it is and from which room.
+            .andExpect(jsonPath("$.pendingVouchers[0].guestName").value("Ana Quispe"))
+            .andExpect(jsonPath("$.pendingVouchers[0].documentNumber").value("12345678"))
+            .andExpect(jsonPath("$.pendingVouchers[0].guestType").value("CONTRACT"))
+            .andExpect(jsonPath("$.pendingVouchers[0].environmentCode").value("201"))
+            .andExpect(jsonPath("$.pendingVouchers[0].amount").doesNotExist())
             .andReturn()
             .getResponse()
             .getContentAsString();

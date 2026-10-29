@@ -1,6 +1,6 @@
 package com.tarimatwasi.quipu.payment.application.port.in;
 
-import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.PaymentView;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.QueueItemView;
 import java.util.List;
 
 /** HU-A04, CU-04: the home of the administrator; only the administrator reads it. */
@@ -16,8 +16,8 @@ public interface AdminDashboardUseCase {
    * @param paymentsUnderReview those UNDER_REVIEW
    * @param paymentsPending those UNPAID, not yet overdue
    * @param paymentsOverdue those OVERDUE
-   * @param pendingVouchers the vouchers awaiting review, oldest first, at most {@value
-   *     #MAX_PENDING_VOUCHERS}
+   * @param pendingVouchers the vouchers awaiting review as rows of the queue (A5), oldest first, at
+   *     most {@value #MAX_PENDING_VOUCHERS}
    * @param pendingVouchersTotal how many vouchers await review in all
    */
   record DashboardView(
@@ -25,7 +25,7 @@ public interface AdminDashboardUseCase {
       int paymentsUnderReview,
       int paymentsPending,
       int paymentsOverdue,
-      List<PaymentView> pendingVouchers,
+      List<QueueItemView> pendingVouchers,
       long pendingVouchersTotal) {}
 
   /**

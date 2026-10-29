@@ -1,7 +1,9 @@
 package com.tarimatwasi.quipu.payment.application.service;
 
 import com.tarimatwasi.quipu.payment.application.port.in.AdminDashboardUseCase;
-import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.PaymentView;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.PaymentState;
+import com.tarimatwasi.quipu.payment.application.port.in.ManagePaymentsUseCase.QueueItemView;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort.ContractInfo;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentRepositoryPort;
@@ -38,16 +40,19 @@ public class AdminDashboardService implements AdminDashboardUseCase {
   private final PaymentRepositoryPort payments;
   private final PaymentContractPort contracts;
   private final PaymentStayPort stays;
+  private final ManagePaymentsUseCase queue;
   private final Clock clock;
 
   AdminDashboardService(
       PaymentRepositoryPort payments,
       PaymentContractPort contracts,
       PaymentStayPort stays,
+      ManagePaymentsUseCase queue,
       Clock clock) {
     this.payments = payments;
     this.contracts = contracts;
     this.stays = stays;
+    this.queue = queue;
     this.clock = clock;
   }
 
@@ -59,13 +64,9 @@ public class AdminDashboardService implements AdminDashboardUseCase {
     states.addAll(ofContracts(today));
     states.addAll(ofStays(today));
     PaymentsOverview overview = PaymentsOverview.of(states);
-    List<PaymentView> pending =
-        payments
-            .findQueue(PaymentStatus.PENDING, new PageQuery(null, MAX_PENDING_VOUCHERS))
-            .content()
-            .stream()
-            .map(VoucherRecorder::view)
-            .toList();
+    // TAR-236: the same rows as the review queue (A5), with the guest and its environment.
+    List<QueueItemView> pending =
+        queue.list(PaymentState.PENDING, new PageQuery(null, MAX_PENDING_VOUCHERS)).content();
     // Read after the page: a voucher that arrives in between is counted, never one listed more.
     long total = Math.max(payments.countByStatus(PaymentStatus.PENDING), pending.size());
     return new DashboardView(
