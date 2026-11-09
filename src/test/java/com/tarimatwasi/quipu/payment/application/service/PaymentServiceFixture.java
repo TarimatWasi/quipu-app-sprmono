@@ -87,7 +87,8 @@ abstract class PaymentServiceFixture {
             contracts,
             new PaymentDirectory(guests, environments, stays, reviewers),
             refunds,
-            clock);
+            clock,
+            java.util.function.Supplier::get);
   }
 
   static Payment payment(PaymentStatus status, @Nullable YearMonth period, @Nullable Long stay) {

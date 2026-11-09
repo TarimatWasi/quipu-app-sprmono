@@ -7,7 +7,10 @@ import com.sun.net.httpserver.HttpServer;
 import com.tarimatwasi.quipu.guest.application.port.out.GuestDocumentStorageException;
 import com.tarimatwasi.quipu.shared.adapter.out.storage.R2Properties;
 import com.tarimatwasi.quipu.shared.file.FileKind;
+import com.tarimatwasi.quipu.shared.infrastructure.config.MetricsProperties;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics;
 import com.tarimatwasi.quipu.support.SilentServer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -20,6 +23,9 @@ import org.junit.jupiter.api.Test;
 
 /** The adapter against a local HTTP server that answers like a bucket: no R2, no credentials. */
 class R2GuestDocumentFileAdapterTest {
+  private final SimpleMeterRegistry metricRegistry = new SimpleMeterRegistry();
+  private final OperationMetrics metrics =
+      new OperationMetrics(metricRegistry, new MetricsProperties(true));
 
   private HttpServer server;
   private final List<String> requests = new CopyOnWriteArrayList<>();
@@ -60,7 +66,8 @@ class R2GuestDocumentFileAdapterTest {
             "http://127.0.0.1:" + server.getAddress().getPort(),
             "bucket",
             Duration.ofSeconds(10),
-            Duration.ofSeconds(5)));
+            Duration.ofSeconds(5)),
+        metrics);
   }
 
   @Test
@@ -76,6 +83,20 @@ class R2GuestDocumentFileAdapterTest {
     assertThat(requests)
         .contains("PUT /bucket/" + key, "PUT /bucket/" + other, "DELETE /bucket/" + key);
     assertThat(contentTypes).contains("image/png", "application/pdf");
+    assertThat(
+            metricRegistry
+                .get("quipu.storage.duration")
+                .tags("owner", "guest", "operation", "put", "result", "success")
+                .timer()
+                .count())
+        .isEqualTo(2);
+    assertThat(
+            metricRegistry
+                .get("quipu.storage.duration")
+                .tags("owner", "guest", "operation", "delete", "result", "success")
+                .timer()
+                .count())
+        .isOne();
     adapter.close();
   }
 
@@ -114,6 +135,20 @@ class R2GuestDocumentFileAdapterTest {
         .isInstanceOf(GuestDocumentStorageException.class);
     assertThatThrownBy(() -> adapter.delete("guest-documents/abc"))
         .isInstanceOf(GuestDocumentStorageException.class);
+    assertThat(
+            metricRegistry
+                .get("quipu.storage.duration")
+                .tags("owner", "guest", "operation", "put", "result", "failure")
+                .timer()
+                .count())
+        .isOne();
+    assertThat(
+            metricRegistry
+                .get("quipu.storage.duration")
+                .tags("owner", "guest", "operation", "delete", "result", "failure")
+                .timer()
+                .count())
+        .isOne();
     adapter.close();
   }
 
@@ -121,7 +156,8 @@ class R2GuestDocumentFileAdapterTest {
   void withoutCredentialsTheApplicationStartsAndUsingTheBucketFailsCleanly() {
     var adapter =
         new R2GuestDocumentFileAdapter(
-            new R2Properties("", "", "", "", "", Duration.ofSeconds(10), Duration.ofSeconds(5)));
+            new R2Properties("", "", "", "", "", Duration.ofSeconds(10), Duration.ofSeconds(5)),
+            metrics);
 
     assertThatThrownBy(() -> adapter.store(new byte[] {1}, FileKind.PDF))
         .isInstanceOf(GuestDocumentStorageException.class)
@@ -147,7 +183,8 @@ class R2GuestDocumentFileAdapterTest {
                   silent.endpoint(),
                   "bucket",
                   Duration.ofMillis(500),
-                  Duration.ofMillis(300)));
+                  Duration.ofMillis(300)),
+              metrics);
 
       long start = System.nanoTime();
       assertThatThrownBy(() -> adapter.store(new byte[] {1}, FileKind.PDF))

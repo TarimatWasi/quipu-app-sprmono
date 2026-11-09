@@ -5,6 +5,9 @@ import com.tarimatwasi.quipu.guest.application.port.out.GuestDocumentStorageExce
 import com.tarimatwasi.quipu.guest.domain.GuestDocument;
 import com.tarimatwasi.quipu.shared.adapter.out.storage.R2Properties;
 import com.tarimatwasi.quipu.shared.file.FileKind;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOperation;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOwner;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.util.UUID;
@@ -39,15 +42,22 @@ public class R2GuestDocumentFileAdapter implements GuestDocumentFilePort {
   private static final String KEY_PREFIX = "guest-documents/";
 
   private final R2Properties properties;
+  private final OperationMetrics metrics;
   private final Once<S3Client> client = new Once<>(this::buildClient);
   private final Once<S3Presigner> presigner = new Once<>(this::buildPresigner);
 
-  R2GuestDocumentFileAdapter(R2Properties properties) {
+  R2GuestDocumentFileAdapter(R2Properties properties, OperationMetrics metrics) {
     this.properties = properties;
+    this.metrics = metrics;
   }
 
   @Override
   public String store(byte[] content, FileKind kind) {
+    return metrics.storage(
+        StorageOwner.GUEST, StorageOperation.PUT, () -> storeFile(content, kind));
+  }
+
+  private String storeFile(byte[] content, FileKind kind) {
     String key = KEY_PREFIX + UUID.randomUUID();
     try {
       client
@@ -68,6 +78,10 @@ public class R2GuestDocumentFileAdapter implements GuestDocumentFilePort {
 
   @Override
   public void delete(String key) {
+    metrics.storage(StorageOwner.GUEST, StorageOperation.DELETE, () -> deleteFile(key));
+  }
+
+  private void deleteFile(String key) {
     try {
       client
           .get()
@@ -80,6 +94,10 @@ public class R2GuestDocumentFileAdapter implements GuestDocumentFilePort {
 
   @Override
   public String signedUrl(String key, FileKind kind) {
+    return metrics.storage(StorageOwner.GUEST, StorageOperation.SIGN, () -> signFile(key, kind));
+  }
+
+  private String signFile(String key, FileKind kind) {
     try {
       return presigner
           .get()

@@ -78,7 +78,8 @@ class AccountStatusTest {
             contracts,
             new PaymentDirectory(guests, environments, stays, reviewers),
             refunds,
-            clock);
+            clock,
+            java.util.function.Supplier::get);
   }
 
   private static GuestProfile guest(boolean contractType, boolean active) {
@@ -91,6 +92,25 @@ class AccountStatusTest {
         ENVIRONMENT,
         ContractTerms.of(LocalDate.of(2026, 9, 1), null, null, ZoneId.of("America/Lima"), 5, 3),
         new BigDecimal("800.00"));
+  }
+
+  @Test
+  void repositoryReadsFinishBeforeLedgerMeasurementStarts() {
+    when(contracts.contractsOf(GUEST)).thenReturn(List.of(contractFromSeptember()));
+    when(payments.findAllByContract(CONTRACT)).thenReturn(List.of());
+    var observed = new java.util.concurrent.atomic.AtomicBoolean();
+    var status =
+        new AccountStatus(
+            payments,
+            contracts,
+            clock,
+            calculation -> {
+              verify(payments).findAllByContract(CONTRACT);
+              observed.set(true);
+              return calculation.get();
+            });
+    assertThat(status.of(GUEST)).isNotEmpty();
+    assertThat(observed.get()).isTrue();
   }
 
   private static Payment approved(YearMonth period) {

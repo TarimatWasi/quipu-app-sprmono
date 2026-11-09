@@ -11,6 +11,7 @@ import com.tarimatwasi.quipu.payment.application.port.in.PaymentNotCorrectableEx
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentNotFoundException;
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentPeriodNotPayableException;
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentReasonRequiredException;
+import com.tarimatwasi.quipu.payment.application.port.out.LedgerMetricsPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort.ContractInfo;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentEnvironmentPort;
@@ -89,7 +90,8 @@ public class PaymentService implements ManagePaymentsUseCase {
       PaymentContractPort contracts,
       PaymentDirectory directory,
       RefundRepositoryPort refunds,
-      Clock clock) {
+      Clock clock,
+      LedgerMetricsPort metrics) {
     this.payments = payments;
     this.files = files;
     this.guests = directory.guests();
@@ -99,7 +101,7 @@ public class PaymentService implements ManagePaymentsUseCase {
     this.reviewers = directory.reviewers();
     this.clock = clock;
     this.recorder = new ProofRecorder(files, payments);
-    this.accountStatus = new AccountStatus(payments, contracts, clock);
+    this.accountStatus = new AccountStatus(payments, contracts, clock, metrics);
     this.credits = new Credits(payments, contracts, stays, refunds, clock);
   }
 

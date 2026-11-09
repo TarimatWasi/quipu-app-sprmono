@@ -9,6 +9,8 @@ import com.tarimatwasi.quipu.payment.domain.PaymentReview;
 import com.tarimatwasi.quipu.payment.domain.PaymentStatus;
 import com.tarimatwasi.quipu.shared.masking.IdKind;
 import com.tarimatwasi.quipu.shared.masking.IdMasker;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.RepositoryRead;
 import com.tarimatwasi.quipu.shared.paging.CursorPage;
 import com.tarimatwasi.quipu.shared.paging.InvalidCursorException;
 import com.tarimatwasi.quipu.shared.paging.MaskedCursor;
@@ -60,17 +62,20 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
   private final PaymentReviewJpaRepository reviewRepository;
   private final TransactionTemplate separateTransaction;
   private final IdMasker masker;
+  private final OperationMetrics metrics;
 
   PaymentRepositoryAdapter(
       PaymentJpaRepository jpaRepository,
       PaymentProofJpaRepository proofRepository,
       PaymentReviewJpaRepository reviewRepository,
       PlatformTransactionManager transactionManager,
-      IdMasker masker) {
+      IdMasker masker,
+      OperationMetrics metrics) {
     this.jpaRepository = jpaRepository;
     this.proofRepository = proofRepository;
     this.reviewRepository = reviewRepository;
     this.masker = masker;
+    this.metrics = metrics;
     this.separateTransaction = new TransactionTemplate(transactionManager);
     this.separateTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.separateTransaction.setReadOnly(true);
@@ -140,7 +145,8 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
 
   @Override
   public Optional<StoredPayment> findById(Long id) {
-    return jpaRepository.findById(id).map(this::stored);
+    return metrics.repository(
+        RepositoryRead.FIND_BY_ID, () -> jpaRepository.findById(id).map(this::stored));
   }
 
   @Override
@@ -351,9 +357,12 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
 
   @Override
   public List<Payment> findAllByContract(Long contractId) {
-    return jpaRepository.findByContractId(contractId).stream()
-        .map(PaymentJpaEntity::toDomain)
-        .toList();
+    return metrics.repository(
+        RepositoryRead.FIND_ALL_BY_CONTRACT,
+        () ->
+            jpaRepository.findByContractId(contractId).stream()
+                .map(PaymentJpaEntity::toDomain)
+                .toList());
   }
 
   @Override
@@ -369,7 +378,9 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
 
   @Override
   public List<Payment> findAllByContracts(Collection<Long> contractIds) {
-    return inSlices(contractIds, jpaRepository::findByContractIdIn);
+    return metrics.repository(
+        RepositoryRead.FIND_ALL_BY_CONTRACTS,
+        () -> inSlices(contractIds, jpaRepository::findByContractIdIn));
   }
 
   @Override
@@ -379,7 +390,8 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
 
   @Override
   public List<Payment> findAllByStays(Collection<Long> stayIds) {
-    return inSlices(stayIds, jpaRepository::findByStayIdIn);
+    return metrics.repository(
+        RepositoryRead.FIND_ALL_BY_STAYS, () -> inSlices(stayIds, jpaRepository::findByStayIdIn));
   }
 
   /** One read per slice of ids, so that a long list never nears the limit of bound parameters. */

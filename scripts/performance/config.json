@@ -1,0 +1,11 @@
+{
+  "scenario": "smoke",
+  "baseUrl": "http://api:8080",
+  "ratePerMinute": 30,
+  "vus": 1,
+  "warmupSeconds": 0,
+  "seconds": 10,
+  "month": "2026-11",
+  "limit": 20,
+  "origin": "https://quipu.local"
+}

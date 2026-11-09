@@ -4,6 +4,9 @@ import com.tarimatwasi.quipu.payment.application.port.out.PaymentFilePort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentFileStorageException;
 import com.tarimatwasi.quipu.payment.domain.VoucherType;
 import com.tarimatwasi.quipu.shared.adapter.out.storage.R2Properties;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOperation;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOwner;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.time.Duration;
@@ -41,15 +44,22 @@ public class R2PaymentFileAdapter implements PaymentFilePort {
   static final Duration URL_VALIDITY = Duration.ofMinutes(15);
 
   private final R2Properties properties;
+  private final OperationMetrics metrics;
   private final Once<S3Client> client = new Once<>(this::buildClient);
   private final Once<S3Presigner> presigner = new Once<>(this::buildPresigner);
 
-  R2PaymentFileAdapter(R2Properties properties) {
+  R2PaymentFileAdapter(R2Properties properties, OperationMetrics metrics) {
     this.properties = properties;
+    this.metrics = metrics;
   }
 
   @Override
   public String store(byte[] content, VoucherType type) {
+    return metrics.storage(
+        StorageOwner.PAYMENT, StorageOperation.PUT, () -> storeFile(content, type));
+  }
+
+  private String storeFile(byte[] content, VoucherType type) {
     String key = KEY_PREFIX + UUID.randomUUID();
     try {
       client
@@ -70,6 +80,10 @@ public class R2PaymentFileAdapter implements PaymentFilePort {
 
   @Override
   public void delete(String key) {
+    metrics.storage(StorageOwner.PAYMENT, StorageOperation.DELETE, () -> deleteFile(key));
+  }
+
+  private void deleteFile(String key) {
     try {
       client
           .get()
@@ -82,6 +96,10 @@ public class R2PaymentFileAdapter implements PaymentFilePort {
 
   @Override
   public String signedUrl(String key, VoucherType type) {
+    return metrics.storage(StorageOwner.PAYMENT, StorageOperation.SIGN, () -> signFile(key, type));
+  }
+
+  private String signFile(String key, VoucherType type) {
     try {
       return presigner
           .get()

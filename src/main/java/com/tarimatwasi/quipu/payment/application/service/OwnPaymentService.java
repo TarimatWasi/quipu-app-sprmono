@@ -14,6 +14,7 @@ import com.tarimatwasi.quipu.payment.application.port.in.OwnPaymentsUseCase;
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentAlreadyExistsForPeriodException;
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentNotCorrectableException;
 import com.tarimatwasi.quipu.payment.application.port.in.PaymentNotFoundException;
+import com.tarimatwasi.quipu.payment.application.port.out.LedgerMetricsPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort.ContractInfo;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentFilePort;
@@ -73,19 +74,19 @@ public class OwnPaymentService implements OwnPaymentsUseCase {
   OwnPaymentService(
       PaymentRepositoryPort payments,
       PaymentFilePort files,
-      PaymentGuestPort guests,
+      PaymentDirectory directory,
       PaymentContractPort contracts,
-      PaymentStayPort stays,
       RefundRepositoryPort refunds,
-      Clock clock) {
+      Clock clock,
+      LedgerMetricsPort metrics) {
     this.payments = payments;
-    this.guests = guests;
+    this.guests = directory.guests();
     this.contracts = contracts;
-    this.stays = stays;
+    this.stays = directory.stays();
     this.clock = clock;
     this.recorder = new ProofRecorder(files, payments);
-    this.accountStatus = new AccountStatus(payments, contracts, clock);
-    this.credits = new Credits(payments, contracts, stays, refunds, clock);
+    this.accountStatus = new AccountStatus(payments, contracts, clock, metrics);
+    this.credits = new Credits(payments, contracts, this.stays, refunds, clock);
   }
 
   // --- the state of the payments ---

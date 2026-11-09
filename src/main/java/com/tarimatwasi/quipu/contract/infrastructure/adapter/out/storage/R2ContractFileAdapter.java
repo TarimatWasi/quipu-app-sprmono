@@ -3,6 +3,9 @@ package com.tarimatwasi.quipu.contract.infrastructure.adapter.out.storage;
 import com.tarimatwasi.quipu.contract.application.port.out.ContractFilePort;
 import com.tarimatwasi.quipu.contract.application.port.out.ContractFileStorageException;
 import com.tarimatwasi.quipu.shared.adapter.out.storage.R2Properties;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOperation;
+import com.tarimatwasi.quipu.shared.metrics.OperationMetrics.StorageOwner;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.time.Duration;
@@ -41,15 +44,21 @@ public class R2ContractFileAdapter implements ContractFilePort {
   static final Duration URL_VALIDITY = Duration.ofMinutes(15);
 
   private final R2Properties properties;
+  private final OperationMetrics metrics;
   private final Once<S3Client> client = new Once<>(this::buildClient);
   private final Once<S3Presigner> presigner = new Once<>(this::buildPresigner);
 
-  R2ContractFileAdapter(R2Properties properties) {
+  R2ContractFileAdapter(R2Properties properties, OperationMetrics metrics) {
     this.properties = properties;
+    this.metrics = metrics;
   }
 
   @Override
   public String store(byte[] content) {
+    return metrics.storage(StorageOwner.CONTRACT, StorageOperation.PUT, () -> storeFile(content));
+  }
+
+  private String storeFile(byte[] content) {
     String key = KEY_PREFIX + UUID.randomUUID() + ".pdf";
     try {
       client()
@@ -69,6 +78,10 @@ public class R2ContractFileAdapter implements ContractFilePort {
 
   @Override
   public void delete(String key) {
+    metrics.storage(StorageOwner.CONTRACT, StorageOperation.DELETE, () -> deleteFile(key));
+  }
+
+  private void deleteFile(String key) {
     try {
       client()
           .deleteObject(
@@ -80,6 +93,10 @@ public class R2ContractFileAdapter implements ContractFilePort {
 
   @Override
   public String signedUrl(String key) {
+    return metrics.storage(StorageOwner.CONTRACT, StorageOperation.SIGN, () -> signFile(key));
+  }
+
+  private String signFile(String key) {
     try {
       return presigner()
           .presignGetObject(

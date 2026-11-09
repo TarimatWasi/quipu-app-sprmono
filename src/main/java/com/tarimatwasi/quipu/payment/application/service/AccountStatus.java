@@ -2,6 +2,7 @@ package com.tarimatwasi.quipu.payment.application.service;
 
 import com.tarimatwasi.quipu.payment.application.port.in.OwnPaymentsUseCase.ChargeState;
 import com.tarimatwasi.quipu.payment.application.port.in.OwnPaymentsUseCase.PeriodView;
+import com.tarimatwasi.quipu.payment.application.port.out.LedgerMetricsPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentContractPort.ContractInfo;
 import com.tarimatwasi.quipu.payment.application.port.out.PaymentRepositoryPort;
@@ -24,11 +25,17 @@ final class AccountStatus {
   private final PaymentRepositoryPort payments;
   private final PaymentContractPort contracts;
   private final Clock clock;
+  private final LedgerMetricsPort metrics;
 
-  AccountStatus(PaymentRepositoryPort payments, PaymentContractPort contracts, Clock clock) {
+  AccountStatus(
+      PaymentRepositoryPort payments,
+      PaymentContractPort contracts,
+      Clock clock,
+      LedgerMetricsPort metrics) {
     this.payments = payments;
     this.contracts = contracts;
     this.clock = clock;
+    this.metrics = metrics;
   }
 
   /** The periods of every contract of the guest, whatever its state. */
@@ -46,12 +53,10 @@ final class AccountStatus {
     List<PeriodView> periods = new ArrayList<>();
     for (ContractInfo contract : read) {
       // RN-38: each period takes the credit the ones before left (TAR-240).
+      var ofContract = payments.findAllByContract(contract.id());
       CreditLedger ledger =
-          CreditLedger.of(
-              contract.terms(),
-              contract.monthlyAmount(),
-              payments.findAllByContract(contract.id()),
-              today);
+          metrics.measure(
+              () -> CreditLedger.of(contract.terms(), contract.monthlyAmount(), ofContract, today));
       for (CreditLedger.Line line : ledger.lines()) {
         PeriodStatus period = line.status();
         periods.add(
