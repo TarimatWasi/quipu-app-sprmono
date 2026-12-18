@@ -21,7 +21,7 @@ public interface OnboardingUseCase {
   record PersonalData(
       String name,
       String phone,
-      @Nullable String contactEmail,
+      @Nullable String email,
       @Nullable EmergencyContactView emergencyContact) {}
 
   /** A document as the guest sees it: never its file nor a link to it. */
@@ -35,7 +35,8 @@ public interface OnboardingUseCase {
    * Where the guest is.
    *
    * @param nextStep the first pending step; null once the onboarding is complete
-   * @param personalData null until the personal data step is saved
+   * @param personalData the known data, including administrator-provided defaults, even before the
+   *     personal data step is saved
    */
   record OnboardingView(
       boolean completed,

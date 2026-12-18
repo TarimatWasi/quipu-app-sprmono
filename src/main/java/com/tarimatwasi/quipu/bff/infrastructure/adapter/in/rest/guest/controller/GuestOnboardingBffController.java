@@ -86,7 +86,7 @@ public class GuestOnboardingBffController {
   public record PersonalDataBody(
       @NotBlank @Size(max = 200) String name,
       @NotBlank @Size(max = 30) String phone,
-      @Email @Size(min = 3, max = 200) @Nullable String contactEmail,
+      @Email @Size(min = 3, max = 200) @Nullable String email,
       @Valid @Nullable EmergencyContactBody emergencyContact,
       @JsonAnySetter @Nullable Map<String, Object> unknown) {}
 
@@ -95,7 +95,7 @@ public class GuestOnboardingBffController {
   public record PersonalDataResponse(
       String name,
       String phone,
-      @Nullable String contactEmail,
+      @Nullable String email,
       @Nullable EmergencyContactResponse emergencyContact) {
 
     static PersonalDataResponse of(PersonalData data) {
@@ -103,7 +103,7 @@ public class GuestOnboardingBffController {
       return new PersonalDataResponse(
           data.name(),
           data.phone(),
-          data.contactEmail(),
+          data.email(),
           contact == null
               ? null
               : new EmergencyContactResponse(
@@ -174,7 +174,7 @@ public class GuestOnboardingBffController {
         new PersonalData(
             body.name().strip(),
             body.phone().strip(),
-            body.contactEmail(),
+            body.email(),
             contact == null
                 ? null
                 : new EmergencyContactView(

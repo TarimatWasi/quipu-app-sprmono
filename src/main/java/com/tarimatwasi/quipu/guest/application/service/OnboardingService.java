@@ -67,7 +67,7 @@ public class OnboardingService implements OnboardingUseCase {
             guest.documentType(),
             guest.documentNumber(),
             data.name(),
-            data.contactEmail(),
+            data.email(),
             data.phone(),
             guest.type(),
             guest.status(),
@@ -178,7 +178,7 @@ public class OnboardingService implements OnboardingUseCase {
     return new OnboardingView(
         false,
         GuestSessionService.nextStep(guest),
-        guest.personalDataCompletedAt() == null ? null : personalData(guest),
+        personalData(guest),
         documents,
         new ConsentView(consents.current(), consents.currentText(), false));
   }

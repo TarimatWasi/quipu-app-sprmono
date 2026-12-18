@@ -23,12 +23,12 @@ public interface OwnProfileUseCase {
   record ProfileChange(
       @Nullable String name,
       @Nullable String phone,
-      @Nullable String contactEmail,
+      @Nullable String email,
       @Nullable EmergencyContactView emergencyContact) {
 
     /** Whether no field is present. */
     public boolean empty() {
-      return name == null && phone == null && contactEmail == null && emergencyContact == null;
+      return name == null && phone == null && email == null && emergencyContact == null;
     }
   }
 
@@ -44,9 +44,8 @@ public interface OwnProfileUseCase {
       String documentNumber,
       String name,
       @Nullable String phone,
-      @Nullable String contactEmail,
+      @Nullable String email,
       @Nullable EmergencyContactView emergencyContact,
-      @Nullable String accountEmail,
       List<DocumentView> documents,
       int documentsLimit) {}
 

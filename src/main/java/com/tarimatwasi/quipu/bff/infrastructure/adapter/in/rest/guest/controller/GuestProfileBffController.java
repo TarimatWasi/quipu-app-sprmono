@@ -100,7 +100,7 @@ public class GuestProfileBffController {
 
     @Email
     @Size(min = 3, max = 200)
-    private @Nullable String contactEmail;
+    private @Nullable String email;
 
     @Valid private @Nullable EmergencyContactBody emergencyContact;
 
@@ -116,10 +116,10 @@ public class GuestProfileBffController {
       this.phone = phone;
     }
 
-    @JsonSetter("contactEmail")
-    public void setContactEmail(@Nullable String contactEmail) {
-      present.add("contactEmail");
-      this.contactEmail = contactEmail;
+    @JsonSetter("email")
+    public void setEmail(@Nullable String email) {
+      present.add("email");
+      this.email = email;
     }
 
     @JsonSetter("emergencyContact")
@@ -142,7 +142,7 @@ public class GuestProfileBffController {
       }
       rejectNull("name", name);
       rejectNull("phone", phone);
-      rejectNull("contactEmail", contactEmail);
+      rejectNull("email", email);
       rejectNull("emergencyContact", emergencyContact);
       EmergencyContactBody contact = emergencyContact;
       if (contact != null) {
@@ -153,7 +153,7 @@ public class GuestProfileBffController {
       return new ProfileChange(
           newName == null ? null : newName.strip(),
           newPhone == null ? null : newPhone.strip(),
-          contactEmail,
+          email,
           contact == null
               ? null
               : new EmergencyContactView(
@@ -178,9 +178,8 @@ public class GuestProfileBffController {
       String documentNumber,
       String name,
       @Nullable String phone,
-      @Nullable String contactEmail,
+      @Nullable String email,
       @Nullable EmergencyContactResponse emergencyContact,
-      @Nullable String accountEmail,
       List<DocumentRefResponse> documents,
       int documentsLimit) {
 
@@ -191,12 +190,11 @@ public class GuestProfileBffController {
           view.documentNumber(),
           view.name(),
           view.phone(),
-          view.contactEmail(),
+          view.email(),
           contact == null
               ? null
               : new EmergencyContactResponse(
                   contact.name(), contact.relationship(), contact.phone()),
-          view.accountEmail(),
           view.documents().stream().map(document -> DocumentRefResponse.of(document, ids)).toList(),
           view.documentsLimit());
     }

@@ -66,11 +66,10 @@ public class OwnProfileService implements OwnProfileUseCase {
         guest.documentNumber(),
         Objects.requireNonNullElse(guest.fullName(), ""),
         guest.phone(),
-        guest.email(),
+        accounts.accountEmail(guestId).orElse(null),
         contact == null
             ? null
             : new EmergencyContactView(contact.name(), contact.relationship(), contact.phone()),
-        accounts.accountEmail(guestId).orElse(null),
         records.documentsOf(guestId).stream().map(GuestDocumentUploader::view).toList(),
         GuestDocument.MAX_PER_GUEST);
   }
@@ -126,7 +125,7 @@ public class OwnProfileService implements OwnProfileUseCase {
         guest.documentType(),
         guest.documentNumber(),
         or(change.name(), guest.fullName()),
-        or(change.contactEmail(), guest.email()),
+        guest.email(),
         or(change.phone(), guest.phone()),
         guest.type(),
         guest.status(),
