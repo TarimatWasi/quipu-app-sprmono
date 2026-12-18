@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtTokenProvider implements SessionTokenPort {
 
-  static final String SECURITY_VERSION_CLAIM = "sv";
+  static final String SECURITY_VERSION_CLAIM = AccessSessions.SECURITY_VERSION_CLAIM;
 
   /** TAR-228: the token belongs to a stored session, revocable on the server. */
   static final String STORED_SESSION_CLAIM = "ss";

@@ -22,6 +22,8 @@ final class RateLimitFilter extends OncePerRequestFilter {
   private static final Set<String> LIMITED =
       Set.of(
           "/bff/auth/login",
+          "/bff/auth/passkeys/login/options",
+          "/bff/auth/passkeys/login/verify",
           "/bff/auth/activate",
           "/bff/auth/forgot-password",
           "/bff/auth/reset-password",

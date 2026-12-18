@@ -10,6 +10,8 @@ spring:
     url: ${DATABASE_URL}
 
 app:
+  passkeys:
+    rp-id: quipu-dev.tarimatwasi.com
   # TAR-144, TAR-9: Vercel agrega este secreto a lo que reenvía a /bff; sin él, 403. Una o dos
   # (la vigente y la anterior, al rotar) separadas por coma. Con el secreto verificado, el límite por
   # dirección usa X-Vercel-Forwarded-For (la IP del navegador).
