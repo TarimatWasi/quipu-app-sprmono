@@ -1,6 +1,7 @@
 package com.tarimatwasi.quipu.auth.application.service;
 
 import com.tarimatwasi.quipu.auth.application.port.out.AdministratorStorePort;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionTokenPort;
 import com.tarimatwasi.quipu.auth.application.port.out.UserRepositoryPort;
 import com.tarimatwasi.quipu.support.InMemorySessionStore;
@@ -51,6 +52,10 @@ final class FakeSessions {
         users,
         new SessionPolicy(Duration.ofDays(7), Duration.ofDays(30), Duration.ofSeconds(30)),
         clock,
-        new SecurityFacts(store, users, Mockito.mock(AdministratorStorePort.class)));
+        new SecurityFacts(
+            store,
+            users,
+            Mockito.mock(AdministratorStorePort.class),
+            Mockito.mock(PasskeyStorePort.class)));
   }
 }

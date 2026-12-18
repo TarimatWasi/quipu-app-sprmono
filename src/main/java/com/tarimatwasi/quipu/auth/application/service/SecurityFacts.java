@@ -1,7 +1,12 @@
 package com.tarimatwasi.quipu.auth.application.service;
 
+import com.tarimatwasi.quipu.auth.application.port.in.PasskeyRegistrationException;
+import com.tarimatwasi.quipu.auth.application.port.in.PasskeyUnavailableException;
 import com.tarimatwasi.quipu.auth.application.port.out.AdministratorStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.AdministratorStorePort.NewAdministrator;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort.Credential;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort.StoredPasskey;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort.RevokedReason;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort.StoredSession;
@@ -12,6 +17,8 @@ import com.tarimatwasi.quipu.auth.domain.event.AccountsDeactivated;
 import com.tarimatwasi.quipu.auth.domain.event.AdministratorCreated;
 import com.tarimatwasi.quipu.auth.domain.event.AdministratorReactivated;
 import com.tarimatwasi.quipu.auth.domain.event.CredentialsChanged;
+import com.tarimatwasi.quipu.auth.domain.event.PasskeyRegistered;
+import com.tarimatwasi.quipu.auth.domain.event.PasskeysRevoked;
 import com.tarimatwasi.quipu.auth.domain.event.PasswordResetIssued;
 import com.tarimatwasi.quipu.auth.domain.event.SessionEnd;
 import com.tarimatwasi.quipu.auth.domain.event.SessionOpened;
@@ -20,6 +27,7 @@ import com.tarimatwasi.quipu.shared.events.PublishEvent;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +44,17 @@ public class SecurityFacts {
   private final SessionStorePort sessions;
   private final UserRepositoryPort users;
   private final AdministratorStorePort administrators;
+  private final PasskeyStorePort passkeys;
 
   SecurityFacts(
-      SessionStorePort sessions, UserRepositoryPort users, AdministratorStorePort administrators) {
+      SessionStorePort sessions,
+      UserRepositoryPort users,
+      AdministratorStorePort administrators,
+      PasskeyStorePort passkeys) {
     this.sessions = sessions;
     this.users = users;
     this.administrators = administrators;
+    this.passkeys = passkeys;
   }
 
   /** Opens a session of the account; returns its id. */
@@ -99,12 +112,41 @@ public class SecurityFacts {
   @Transactional
   @PublishEvent(
       type = CredentialsChanged.class,
-      args = {"#userId", "#result", "null"})
-  public long resetPassword(
+      args = {"#userId", "#result.version()", "null"})
+  @PublishEvent(
+      type = PasskeysRevoked.class,
+      args = {"#userId", "#result.passkeys()", "true"})
+  public PasswordReset resetPassword(
       Long userId, String passwordHash, Instant at, @Nullable String activationName) {
-    return activationName == null
-        ? users.resetPassword(userId, passwordHash, at)
-        : users.resetPasswordAndName(userId, passwordHash, at, activationName);
+    long version =
+        activationName == null
+            ? users.resetPassword(userId, passwordHash, at)
+            : users.resetPasswordAndName(userId, passwordHash, at, activationName);
+    sessions.revokeOthers(userId, "", RevokedReason.PASSWORD_CHANGE, at);
+    return new PasswordReset(version, passkeys.revokeAll(userId, at));
+  }
+
+  public record PasswordReset(long version, List<UUID> passkeys) {}
+
+  @Transactional
+  @PublishEvent(
+      type = PasskeyRegistered.class,
+      args = {"#userId", "#result.id()"})
+  public StoredPasskey registerPasskey(
+      long userId, String name, Credential credential, Instant at) {
+    return passkeys
+        .insert(userId, name, credential, at)
+        .orElseThrow(PasskeyRegistrationException::new);
+  }
+
+  @Transactional
+  @PublishEvent(
+      type = PasskeysRevoked.class,
+      args = {"#userId", "{#id}", "false"})
+  public void revokePasskey(long userId, UUID id, Instant at) {
+    if (!passkeys.revoke(userId, id, at)) {
+      throw new PasskeyUnavailableException();
+    }
   }
 
   /** Counts a failed attempt; the one that reaches the limit locks the account. */

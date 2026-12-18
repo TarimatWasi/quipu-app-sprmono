@@ -2,16 +2,20 @@ package com.tarimatwasi.quipu.contract;
 
 import static com.tarimatwasi.quipu.support.BrowserCsrf.postWithCsrf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.tarimatwasi.quipu.auth.application.port.in.PasswordRecoveryUseCase;
+import com.tarimatwasi.quipu.shared.hashing.Sha256;
 import com.tarimatwasi.quipu.support.PostgresContainers;
 import com.tarimatwasi.quipu.support.TestIds;
 import com.tarimatwasi.quipu.support.TestTables;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.awaitility.Awaitility;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,6 +137,47 @@ class SecurityTrailContractTest {
         jdbc.queryForObject(
             "SELECT reset_token_hash FROM users WHERE id = ?", String.class, adminId);
     assertThat(data).contains("expiresAt").doesNotContain(String.valueOf(codeHash));
+  }
+
+  @Test
+  void passwordRecoveryRevokesStoredPasskeysEvenWhileTheFeatureIsOff() throws Exception {
+    var id = UUID.randomUUID();
+    String code = "known-test-reset-code";
+    jdbc.update("INSERT INTO passkey_user (user_id, user_handle) VALUES (?, ?)", adminId, "handle");
+    jdbc.update(
+        """
+        INSERT INTO passkey_credential (
+          id, credential_id, user_id, public_key, attestation, signature_count, backup_eligible,
+          backup_state, transports, name, created_at
+        ) VALUES (?, 'credential', ?, decode('01', 'hex'), decode('02', 'hex'), 0, false,
+                  false, '', 'Dispositivo piloto', now())
+        """,
+        id,
+        adminId);
+    jdbc.update(
+        "UPDATE users SET reset_token_hash = ?, reset_token_expires_at = now() + interval '10 minutes'"
+            + " WHERE id = ?",
+        Sha256.hex(code),
+        adminId);
+
+    mockMvc
+        .perform(get("/bff/auth/passkeys/config"))
+        .andExpectAll(status().isOk(), jsonPath("$.enabled").value(false));
+    recovery.resetPassword(code, "Sol-Nuevo-987", "Cuenta Piloto");
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT revoked_at IS NOT NULL FROM passkey_credential WHERE id = ?",
+                Boolean.class,
+                id))
+        .isTrue();
+    Map<String, @Nullable Object> event =
+        awaitOne("com.tarimatwasi.quipu.auth.passkeys-revoked.v1");
+    String data = String.valueOf(event.get("data"));
+    assertThat(JsonPath.<Boolean>read(data, "$.passwordReset")).isTrue();
+    assertThat(data)
+        .contains(id.toString())
+        .doesNotContain(code, "credential", "Dispositivo piloto");
   }
 
   /**

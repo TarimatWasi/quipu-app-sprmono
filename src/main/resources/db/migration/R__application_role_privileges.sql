@@ -40,6 +40,10 @@ BEGIN
     EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT USAGE, SELECT ON SEQUENCES TO %I',
                    target, app_role);
 
+    -- Las invitaciones al piloto son de administración del esquema.
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE %I.passkey_invitation FROM %I',
+                   target, app_role);
+
     -- El historial de migraciones es solo de Flyway.
     EXECUTE format('REVOKE ALL ON TABLE %I.%I FROM %I', target, history, app_role);
 

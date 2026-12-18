@@ -1,9 +1,11 @@
 package com.tarimatwasi.quipu.auth.application.service;
 
 import com.tarimatwasi.quipu.auth.application.port.in.SessionRetentionUseCase;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +26,10 @@ public class SessionRetentionService implements SessionRetentionUseCase {
 
   private final SessionStorePort sessions;
   private final Clock clock;
+  private final PasskeyStorePort passkeys;
 
-  SessionRetentionService(SessionStorePort sessions, Clock clock) {
+  SessionRetentionService(SessionStorePort sessions, PasskeyStorePort passkeys, Clock clock) {
+    this.passkeys = passkeys;
     this.sessions = sessions;
     this.clock = clock;
   }
@@ -37,6 +41,8 @@ public class SessionRetentionService implements SessionRetentionUseCase {
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public int purgeEnded() {
-    return sessions.deleteExpiredBefore(clock.instant().minus(GRACE), BATCH);
+    Instant now = clock.instant();
+    int ended = sessions.deleteExpiredBefore(now.minus(GRACE), BATCH);
+    return Math.max(ended, passkeys.purgeExpired(now, BATCH));
   }
 }

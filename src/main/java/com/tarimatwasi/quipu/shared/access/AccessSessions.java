@@ -18,6 +18,9 @@ public final class AccessSessions {
    */
   public static final String SESSION_ID_CLAIM = "sid";
 
+  /** JWT claim with the account security version. */
+  public static final String SECURITY_VERSION_CLAIM = "sv";
+
   /** Authority the security layer gives to that session. */
   public static final String TEMPORARY_AUTHORITY = "TEMPORARY_SESSION";
 
