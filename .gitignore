@@ -11,3 +11,7 @@ HELP.md
 
 # graphify (derivado)
 graphify-out/
+
+# Herramientas locales (no versionar)
+.playwright-mcp/
+
