@@ -13,8 +13,12 @@ class PasskeyConfigurationTest {
   private final PasskeyConfiguration configuration = new PasskeyConfiguration();
 
   @ParameterizedTest
-  @CsvSource({"dev, quipu-dev.tarimatwasi.com", "prod, quipu.tarimatwasi.com"})
-  void enablesOnlyTheExactOriginForTheEnvironment(String profile, String domain) {
+  @CsvSource({
+    "dev, quipu-dev.tarimatwasi.com",
+    "dev, quipu-nuevo.tarimatwasi.com",
+    "prod, quipu.tarimatwasi.com"
+  })
+  void enablesTheRpIdThatIsTheHostOfTheHttpsOrigin(String profile, String domain) {
     var environment = new MockEnvironment();
     environment.setActiveProfiles(profile);
     var port =
@@ -26,16 +30,34 @@ class PasskeyConfigurationTest {
     assertThat(port.origin()).isEqualTo("https://" + domain);
   }
 
+  @Test
+  void localEnablesLocalhostOnThePortOfTheFrontend() {
+    var environment = new MockEnvironment();
+    environment.setActiveProfiles("local");
+    var port =
+        configuration.webAuthn(
+            new PasskeyProperties(true, "localhost"),
+            new FrontendOriginProperties("http://localhost:4200"),
+            environment);
+    assertThat(port.enabled()).isTrue();
+    assertThat(port.origin()).isEqualTo("http://localhost:4200");
+  }
+
   @ParameterizedTest
   @CsvSource({
-    "quipu.tarimatwasi.com, https://quipu-dev.tarimatwasi.com",
-    "quipu-dev.tarimatwasi.com, https://quipu-preview.vercel.app",
-    "quipu-dev.tarimatwasi.com, http://quipu-dev.tarimatwasi.com",
-    "quipu-dev.tarimatwasi.com, https://quipu-dev.tarimatwasi.com:443"
+    "dev, quipu.tarimatwasi.com, https://quipu-dev.tarimatwasi.com",
+    "dev, quipu-dev.tarimatwasi.com, https://quipu-preview.vercel.app",
+    "dev, quipu-dev.tarimatwasi.com, http://quipu-dev.tarimatwasi.com",
+    "dev, quipu-dev.tarimatwasi.com, https://quipu-dev.tarimatwasi.com:443",
+    "dev, '', https://quipu-dev.tarimatwasi.com",
+    "dev, localhost, https://localhost",
+    "prod, quipu-dev.tarimatwasi.com, https://quipu-dev.tarimatwasi.com",
+    "local, localhost, http://127.0.0.1:4200"
   })
-  void rejectsOtherRpIdsAndOriginsAtStartup(String rpId, String origin) {
+  void rejectsAnRpIdThatIsNotTheHostOfTheOriginAtStartup(
+      String profile, String rpId, String origin) {
     var environment = new MockEnvironment();
-    environment.setActiveProfiles("dev");
+    environment.setActiveProfiles(profile);
     assertThatIllegalStateException()
         .isThrownBy(
             () ->

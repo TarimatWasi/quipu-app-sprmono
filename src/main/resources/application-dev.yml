@@ -11,7 +11,7 @@ spring:
 
 app:
   passkeys:
-    rp-id: quipu-dev.tarimatwasi.com
+    rp-id: ${PASSKEYS_RP_ID} # dominio de dev (temporal): el de la variable, sin default (BE-SPR-CFG-05)
   # TAR-144, TAR-9: Vercel agrega este secreto a lo que reenvía a /bff; sin él, 403. Una o dos
   # (la vigente y la anterior, al rotar) separadas por coma. Con el secreto verificado, el límite por
   # dirección usa X-Vercel-Forwarded-For (la IP del navegador).
