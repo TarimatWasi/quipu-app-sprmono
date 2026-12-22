@@ -73,7 +73,8 @@ jobs:
           MIGRATION_RESET: ${{ contains(github.event.pull_request.labels.*.name, 'migration-reset') }}
         run: |
           git fetch origin "$BASE_REF"
-          if git diff --name-status --diff-filter=MDR "origin/$BASE_REF"...HEAD -- src/main/resources/db/migration | grep -q .; then
+          # Solo las migraciones versionadas (V*) son inmutables; las repetibles (R__) se vuelven a aplicar por diseño.
+          if git diff --name-status --diff-filter=MDR "origin/$BASE_REF"...HEAD -- "src/main/resources/db/migration/V*.sql" | grep -q .; then
             if [ "$MIGRATION_RESET" = "true" ]; then
               echo "::warning::Migraciones existentes modificadas, renombradas o borradas con la etiqueta migration-reset (reinicio autorizado)"
               exit 0

@@ -133,9 +133,15 @@ public class AuthBffController {
     LoginResult result =
         loginUseCase.login(
             new LoginCommand(request.documentType(), request.documentNumber(), request.password()));
+    return startSession(result, servletRequest, servletResponse);
+  }
+
+  ResponseEntity<SessionResponse> startSession(
+      LoginResult result, HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
     sessionCookies.rotateCsrf(servletRequest, servletResponse);
     sessionCookies.writeSession(result.session(), servletResponse);
     return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
         .body(
             session(
                 result.role(),
@@ -188,7 +194,7 @@ public class AuthBffController {
    * TAR-227: the id of the session, signed in its token; the security layer refuses a token without
    * one, so its absence is only a session that is not ours.
    */
-  private static String sessionIdOf(Authentication authentication) {
+  static String sessionIdOf(Authentication authentication) {
     if (authentication instanceof JwtAuthenticationToken token) {
       String sessionId = token.getToken().getClaimAsString(AccessSessions.SESSION_ID_CLAIM);
       if (sessionId != null) {
@@ -199,7 +205,7 @@ public class AuthBffController {
   }
 
   /** The session opened with a temporary password (RF-12); see {@link AccessSessions}. */
-  private static boolean isTemporary(Authentication authentication) {
+  static boolean isTemporary(Authentication authentication) {
     return authentication.getAuthorities().stream()
         .anyMatch(a -> AccessSessions.TEMPORARY_AUTHORITY.equals(a.getAuthority()));
   }

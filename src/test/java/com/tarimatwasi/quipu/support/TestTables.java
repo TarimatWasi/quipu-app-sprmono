@@ -22,6 +22,7 @@ public final class TestTables {
   private static final String TABLES =
       "guest_document_actions, guest_document_deletions, guest_document_purges, guest_documents,"
           + " guest_consents, guest_email_verifications, access_grants, refresh_tokens, sessions,"
+          + " passkey_ceremony, passkey_credential, passkey_user, passkey_invitation,"
           + " users, guests, environments, expenses, fines, stays, contracts, refunds,"
           + " payment_reviews, payment_proofs, payments, audit_event, event_publication,"
           + " notification_reads, notifications";

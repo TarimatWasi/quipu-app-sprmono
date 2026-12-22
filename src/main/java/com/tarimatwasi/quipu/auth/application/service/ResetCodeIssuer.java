@@ -58,7 +58,7 @@ class ResetCodeIssuer {
   @Transactional
   Optional<IssuedCode> issueFor(String email) {
     Optional<UserAccount> account = userRepository.findByEmail(email.strip());
-    if (account.isEmpty() || account.get().isDisabled() || neverChosePassword(account.get())) {
+    if (account.isEmpty() || !canRecover(account.get())) {
       return Optional.empty();
     }
     UserAccount user = account.get();
@@ -98,6 +98,13 @@ class ResetCodeIssuer {
    * its first password only through the access the administrator hands (RF-11), never by recovery.
    * Its account is created pending a password and only an access clears that.
    */
+  static boolean canRecover(UserAccount account) {
+    return !account.isDisabled()
+        && account.email() != null
+        && !account.email().isBlank()
+        && !neverChosePassword(account);
+  }
+
   static boolean neverChosePassword(UserAccount account) {
     return account.role() == Role.GUEST
         && account.guestId() != null

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.tarimatwasi.quipu.auth.application.port.in.IssuedSession;
 import com.tarimatwasi.quipu.auth.application.port.in.NoActiveSessionException;
 import com.tarimatwasi.quipu.auth.application.port.out.AdministratorStorePort;
+import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionStorePort.RevokedReason;
 import com.tarimatwasi.quipu.auth.application.port.out.SessionTokenPort;
@@ -48,7 +49,9 @@ class SessionServiceTest {
   private final InMemorySessionStore store = new InMemorySessionStore();
   private final UserRepositoryPort users = mock(UserRepositoryPort.class);
   private final SecurityFacts facts =
-      spy(new SecurityFacts(store, users, mock(AdministratorStorePort.class)));
+      spy(
+          new SecurityFacts(
+              store, users, mock(AdministratorStorePort.class), mock(PasskeyStorePort.class)));
   private long version;
   private String status = "ACTIVE";
 

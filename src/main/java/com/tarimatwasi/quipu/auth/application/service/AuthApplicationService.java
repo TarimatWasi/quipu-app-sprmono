@@ -133,13 +133,32 @@ public class AuthApplicationService
     return sessionOf(user, temporary);
   }
 
+  /** A full session confirms its account password under the caller's account lock. */
+  void confirmPasskeyPassword(UserAccount account, String password) {
+    long wait = loginAttempts.tryAcquire(account.documentType().name(), account.documentNumber());
+    if (wait > 0) {
+      throw new TooManyLoginAttemptsException(wait);
+    }
+    Instant now = clock.instant();
+    if (account.isLockedAt(now)) {
+      throw new CurrentPasswordMismatchException();
+    }
+    if (!passwordEncoder.matches(password, account.passwordHash())) {
+      facts.failedLogin(account.id(), now, MAX_FAILED_LOGINS, LOCK_DURATION);
+      throw new CurrentPasswordMismatchException();
+    }
+    if (account.failedLoginAttempts() > 0 || account.lockedUntil() != null) {
+      userRepository.clearFailedLogins(account.id());
+    }
+  }
+
   /**
    * RF-12, D-30: a temporary password opens a session marked as such, which may only choose the
    * password. Nothing else changes here: the access is consumed and the guest starts its onboarding
    * when it chooses the password, so a guest that leaves before can sign in again with it until it
    * expires. The account is not flagged, so earlier sessions keep asking for the current password.
    */
-  private LoginResult sessionOf(UserAccount user, @Nullable LiveTemporaryPassword temporary) {
+  LoginResult sessionOf(UserAccount user, @Nullable LiveTemporaryPassword temporary) {
     String userId = user.id().toString();
     return new LoginResult(
         userId,
@@ -208,7 +227,7 @@ public class AuthApplicationService
    * that has none yet (activated before TAR-127) shows its email, so the session always carries a
    * name. A guest's name comes from its own module, so the email stays for it.
    */
-  private @Nullable String displayNameOf(UserAccount user) {
+  @Nullable String displayNameOf(UserAccount user) {
     if (user.role() != Role.ADMIN) {
       return user.email();
     }
