@@ -68,6 +68,18 @@ class PasskeyConfigurationTest {
   }
 
   @Test
+  void localAcceptsAnRpIdThatIsTheHostOfItsOrigin() {
+    var environment = new MockEnvironment();
+    environment.setActiveProfiles("local");
+    var port =
+        configuration.webAuthn(
+            new PasskeyProperties(true, "quipu-dev.tarimatwasi.com"),
+            new FrontendOriginProperties("https://quipu-dev.tarimatwasi.com"),
+            environment);
+    assertThat(port.enabled()).isTrue();
+  }
+
+  @Test
   void canStartWithPasskeysOff() {
     var port =
         configuration.webAuthn(

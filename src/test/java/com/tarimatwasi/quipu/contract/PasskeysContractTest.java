@@ -380,6 +380,24 @@ class PasskeysContractTest {
     return new LoginOptions(JSON.readTree(response.getContentAsString()), browser);
   }
 
+  @Test
+  void theFirstOfferDeclinedAsksThePasswordFromThenOn() throws Exception {
+    long id = account("ADMIN", "piloto@example.test", false);
+    jdbc.update("UPDATE users SET passkey_first_offer = true WHERE id = ?", id);
+    Cookie access = passwordLogin(PASSWORD);
+
+    mvc.perform(registrationOptions(access, "no-es-la-clave"))
+        .andExpectAll(status().isOk(), CONTRACT);
+    mvc.perform(
+            post(ROOT + "/first-offer/decline")
+                .with(csrf())
+                .header("Origin", ORIGIN)
+                .cookie(access))
+        .andExpectAll(status().isNoContent(), CONTRACT, NO_STORE);
+    mvc.perform(registrationOptions(access, "no-es-la-clave"))
+        .andExpectAll(status().isForbidden(), jsonPath("$.field").value("currentPassword"));
+  }
+
   private static MockHttpServletRequestBuilder registrationOptions(Cookie access, String password) {
     return jsonPost(
             ROOT + "/registration/options",
