@@ -54,4 +54,9 @@ public interface PasskeyUseCase {
 
   /** Confirms the password and revokes an active credential owned by the account. */
   void revoke(SessionProof session, UUID id, String currentPassword);
+
+  /**
+   * The first offer after activation is declined: from now on every registration asks the password.
+   */
+  void declineFirstOffer(SessionProof session);
 }

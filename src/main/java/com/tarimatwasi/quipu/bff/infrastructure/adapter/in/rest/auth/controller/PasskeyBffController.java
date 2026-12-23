@@ -151,6 +151,14 @@ public class PasskeyBffController {
     return ResponseEntity.noContent().cacheControl(NO_STORE).build();
   }
 
+  @PostMapping("/bff/auth/passkeys/first-offer/decline")
+  public ResponseEntity<Void> declineFirstOffer(
+      Authentication authentication, HttpServletRequest servlet) {
+    passkeys.requireOrigin(servlet.getHeader(HttpHeaders.ORIGIN));
+    passkeys.declineFirstOffer(sessionProof(authentication));
+    return ResponseEntity.noContent().cacheControl(NO_STORE).build();
+  }
+
   private CeremonyResponse response(Options options) {
     return new CeremonyResponse(options.ceremonyId(), json.readTree(options.publicKey()));
   }

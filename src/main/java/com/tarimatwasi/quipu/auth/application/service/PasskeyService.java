@@ -74,7 +74,9 @@ public class PasskeyService implements PasskeyUseCase {
     requireEnabled();
     UserAccount user = fullAccount(session);
     requireEligible(user);
-    login.confirmPasskeyPassword(user, currentPassword);
+    if (!users.passkeyFirstOfferOpen(user.id())) {
+      login.confirmPasskeyPassword(user, currentPassword);
+    }
     // Reserve the handle in the challenge; persist it only if registration succeeds.
     String handle = store.handleOf(user.id()).orElseGet(ResetCodeIssuer::newCode);
     String accountName = login.displayNameOf(user);
@@ -123,9 +125,12 @@ public class PasskeyService implements PasskeyUseCase {
     if (savedHandle.isEmpty()) {
       store.createHandle(user.id(), handle);
     }
-    return describe(
-        facts.registerPasskey(
-            user.id(), registration.name(), verified.credential(), clock.instant()));
+    Passkey registered =
+        describe(
+            facts.registerPasskey(
+                user.id(), registration.name(), verified.credential(), clock.instant()));
+    users.closePasskeyFirstOffer(user.id());
+    return registered;
   }
 
   @Override
@@ -188,6 +193,12 @@ public class PasskeyService implements PasskeyUseCase {
     UserAccount user = fullAccount(session);
     login.confirmPasskeyPassword(user, currentPassword);
     facts.revokePasskey(user.id(), id, clock.instant());
+  }
+
+  @Override
+  @Transactional
+  public void declineFirstOffer(SessionProof session) {
+    users.closePasskeyFirstOffer(session.userId());
   }
 
   private static Passkey describe(StoredPasskey stored) {

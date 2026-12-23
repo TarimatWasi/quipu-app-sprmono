@@ -86,6 +86,11 @@ public interface UserRepositoryPort {
    */
   long resetPasswordAndName(Long id, String newPasswordHash, Instant changedAt, String name);
 
+  /** The first passkey offer after activation is still open: its password is not asked again. */
+  boolean passkeyFirstOfferOpen(Long id);
+
+  void closePasskeyFirstOffer(Long id);
+
   /** TAR-127: the full name of the account (an administrator that activated it); else empty. */
   Optional<String> findName(Long id);
 
