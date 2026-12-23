@@ -60,7 +60,7 @@ public class PasskeyBffController {
   }
 
   public record RegistrationRequest(
-      @NotBlank @Size(max = MAX_PASSWORD) String currentPassword,
+      @Size(max = MAX_PASSWORD) @Nullable String currentPassword,
       @NotBlank @Size(max = MAX_NAME) @Pattern(regexp = "\\P{Cc}*") String name) {}
 
   public record PasswordRequest(@NotBlank @Size(max = MAX_PASSWORD) String currentPassword) {}
