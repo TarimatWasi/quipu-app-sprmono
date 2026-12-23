@@ -233,6 +233,6 @@ public class PasskeyService implements PasskeyUseCase {
     if (!ResetCodeIssuer.canRecover(user)) {
       return Ineligibility.RECOVERY_REQUIRED;
     }
-    return store.invited(user.id()) ? null : Ineligibility.NOT_INVITED;
+    return null;
   }
 }

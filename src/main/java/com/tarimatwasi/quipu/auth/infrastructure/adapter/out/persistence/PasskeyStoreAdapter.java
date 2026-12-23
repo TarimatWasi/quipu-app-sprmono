@@ -25,14 +25,6 @@ public class PasskeyStoreAdapter implements PasskeyStorePort {
   }
 
   @Override
-  public boolean invited(long userId) {
-    return jdbc.sql("SELECT EXISTS (SELECT 1 FROM passkey_invitation WHERE user_id = :userId)")
-        .param("userId", userId)
-        .query(Boolean.class)
-        .single();
-  }
-
-  @Override
   public Optional<String> handleOf(long userId) {
     return jdbc.sql("SELECT user_handle FROM passkey_user WHERE user_id = :userId")
         .param("userId", userId)

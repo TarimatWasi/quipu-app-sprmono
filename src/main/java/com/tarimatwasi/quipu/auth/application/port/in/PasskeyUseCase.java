@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Discoverable passkey login and account-side management for the invited pilot. */
+/** Discoverable passkey login and account-side management. */
 public interface PasskeyUseCase {
 
   /** Availability and the exact browser origin for this deployment. */
@@ -24,7 +24,6 @@ public interface PasskeyUseCase {
   /** Why this account cannot currently register a passkey. */
   enum Ineligibility {
     RECOVERY_REQUIRED,
-    NOT_INVITED,
     ACCOUNT_UNAVAILABLE
   }
 

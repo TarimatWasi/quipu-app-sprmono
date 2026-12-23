@@ -96,7 +96,6 @@ class PasskeyServiceTest {
   void aFullSessionInThePilot() {
     when(verifier.enabled()).thenReturn(true);
     when(verifier.origin()).thenReturn(ORIGIN);
-    when(store.invited(USER_ID)).thenReturn(true);
     when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
     when(sessions.findBySidHashForUpdate(anyString()))
         .thenReturn(Optional.of(session(USER_ID, 3, false, NOW.plusSeconds(60), null)));

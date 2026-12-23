@@ -225,7 +225,17 @@
 
   <build>
     <plugins>
-      <!-- TAR-23: descarga el spec del BFF del tag fijado y verifica su hash; las pruebas de
+      <plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-surefire-plugin</artifactId>
+  <configuration>
+    <!-- Passkeys apagados en las pruebas: el perfil local los enciende para desarrollo y su origen no
+         coincide con el de las pruebas. Las pruebas que los necesitan los fijan en sus propiedades. -->
+    <systemPropertyVariables>
+      <app.passkeys.enabled>false</app.passkeys.enabled>
+    </systemPropertyVariables>
+  </configuration>
+</plugin><!-- TAR-23: descarga el spec del BFF del tag fijado y verifica su hash; las pruebas de
            integración validan las respuestas reales contra él. -->
       <plugin>
         <groupId>io.github.download-maven-plugin</groupId>
