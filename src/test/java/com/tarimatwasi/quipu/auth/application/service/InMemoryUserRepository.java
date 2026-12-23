@@ -11,10 +11,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** The user store of the application tests: same behavior as the port, without a database. */
@@ -26,6 +28,21 @@ final class InMemoryUserRepository implements UserRepositoryPort {
   private final Map<Long, UserAccount> byId = new HashMap<>();
   private final Map<Long, ResetToken> resetTokens = new HashMap<>();
   private final Map<Long, String> names = new HashMap<>();
+  private final Set<Long> firstOffers = new HashSet<>();
+
+  void openFirstOffer(Long id) {
+    firstOffers.add(id);
+  }
+
+  @Override
+  public boolean passkeyFirstOfferOpen(Long id) {
+    return firstOffers.contains(id);
+  }
+
+  @Override
+  public void closePasskeyFirstOffer(Long id) {
+    firstOffers.remove(id);
+  }
 
   @Override
   public long securityVersion(Long id) {

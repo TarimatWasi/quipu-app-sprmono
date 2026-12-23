@@ -238,6 +238,18 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
   }
 
   @Override
+  public boolean passkeyFirstOfferOpen(Long id) {
+    return jpaRepository.findById(id).map(UserJpaEntity::passkeyFirstOffer).orElse(false);
+  }
+
+  @Override
+  public void closePasskeyFirstOffer(Long id) {
+    UserJpaEntity user = load(id);
+    user.closePasskeyFirstOffer();
+    jpaRepository.save(user);
+  }
+
+  @Override
   public Optional<String> findName(Long id) {
     return jpaRepository.findById(id).flatMap(user -> Optional.ofNullable(user.name()));
   }

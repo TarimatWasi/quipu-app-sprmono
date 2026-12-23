@@ -47,6 +47,9 @@ public class UserJpaEntity extends AbstractAuditable<AuditorJpaEntity, Long> {
   @Column(name = "must_change_password")
   private boolean mustChangePassword;
 
+  @Column(name = "passkey_first_offer", nullable = false)
+  private boolean passkeyFirstOffer;
+
   private String status;
 
   @Column(name = "failed_login_attempts")
@@ -80,6 +83,9 @@ public class UserJpaEntity extends AbstractAuditable<AuditorJpaEntity, Long> {
   }
 
   public void changePassword(String newPasswordHash, Instant changedAt) {
+    if (mustChangePassword) {
+      passkeyFirstOffer = true;
+    }
     this.securityVersion = Math.incrementExact(securityVersion);
     this.passwordHash = newPasswordHash;
     this.passwordChangedAt = changedAt;
@@ -87,6 +93,17 @@ public class UserJpaEntity extends AbstractAuditable<AuditorJpaEntity, Long> {
     this.resetTokenHash = null;
     this.resetTokenExpiresAt = null;
     clearFailedLogins();
+  }
+
+  /**
+   * The first passkey offer after activation: open until it is declined or a passkey is registered.
+   */
+  public boolean passkeyFirstOffer() {
+    return passkeyFirstOffer;
+  }
+
+  public void closePasskeyFirstOffer() {
+    this.passkeyFirstOffer = false;
   }
 
   /**

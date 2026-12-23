@@ -37,8 +37,6 @@ public interface PasskeyStorePort {
 
   record StoredCredential(StoredPasskey details, long userId, Credential credential) {}
 
-  boolean invited(long userId);
-
   Optional<String> handleOf(long userId);
 
   void createHandle(long userId, String handle);

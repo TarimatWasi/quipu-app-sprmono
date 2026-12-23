@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +74,7 @@ class PasskeyServiceTest {
   private final PasskeyStorePort store = mock(PasskeyStorePort.class);
   private final SessionStorePort sessions = mock(SessionStorePort.class);
   private final UserRepositoryPort users = mock(UserRepositoryPort.class);
+  private final AuthApplicationService login = mock(AuthApplicationService.class);
   private final WebAuthnPort verifier = mock(WebAuthnPort.class);
   private final SecurityFacts facts = mock(SecurityFacts.class);
   private final PasskeyService service;
@@ -83,20 +85,13 @@ class PasskeyServiceTest {
     var ceremonies = new PasskeyCeremonies(store, new SimpleMeterRegistry(), CLOCK, manager);
     service =
         new PasskeyService(
-            store,
-            verifier,
-            new AccountAccess(users, facts),
-            sessions,
-            mock(AuthApplicationService.class),
-            ceremonies,
-            CLOCK);
+            store, verifier, new AccountAccess(users, facts), sessions, login, ceremonies, CLOCK);
   }
 
   @BeforeEach
   void aFullSessionInThePilot() {
     when(verifier.enabled()).thenReturn(true);
     when(verifier.origin()).thenReturn(ORIGIN);
-    when(store.invited(USER_ID)).thenReturn(true);
     when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
     when(sessions.findBySidHashForUpdate(anyString()))
         .thenReturn(Optional.of(session(USER_ID, 3, false, NOW.plusSeconds(60), null)));
@@ -164,6 +159,35 @@ class PasskeyServiceTest {
     assertThat(service.beginRegistration(SESSION, "password", "Equipo").publicKey())
         .isEqualTo("{}");
     verify(verifier).registrationOptions(HANDLE, HANDLE, List.of());
+  }
+
+  @Test
+  void theFirstOfferAfterActivationRegistersWithoutTheCurrentPassword() {
+    when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
+    when(users.passkeyFirstOfferOpen(USER_ID)).thenReturn(true);
+    when(store.handleOf(USER_ID)).thenReturn(Optional.of(HANDLE));
+    when(verifier.registrationOptions(HANDLE, HANDLE, List.of())).thenReturn("{}");
+
+    service.beginRegistration(SESSION, "no-es-la-clave", "Equipo");
+    verify(login, never()).confirmPasskeyPassword(any(), any());
+  }
+
+  @Test
+  void everyLaterRegistrationAsksForTheCurrentPassword() {
+    when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
+    when(users.passkeyFirstOfferOpen(USER_ID)).thenReturn(false);
+    when(store.handleOf(USER_ID)).thenReturn(Optional.of(HANDLE));
+    when(verifier.registrationOptions(HANDLE, HANDLE, List.of())).thenReturn("{}");
+
+    service.beginRegistration(SESSION, "no-es-la-clave", "Equipo");
+    verify(login).confirmPasskeyPassword(ACCOUNT, "no-es-la-clave");
+  }
+
+  @Test
+  void decliningTheFirstOfferClosesIt() {
+    service.declineFirstOffer(SESSION);
+
+    verify(users).closePasskeyFirstOffer(USER_ID);
   }
 
   @Test

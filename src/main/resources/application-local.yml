@@ -15,6 +15,10 @@ spring:
     username: quipu
 
 app:
+  # Passkeys en localhost: Chrome los admite sin HTTPS; el origen es el de app.cors.allowed-origin.
+  passkeys:
+    enabled: true
+    rp-id: localhost
   cors:
     allowed-origin: http://localhost:4200
   assets:

@@ -79,7 +79,7 @@ class PasskeysContractTest {
   @ParameterizedTest
   @ValueSource(strings = {"ADMIN", "GUEST"})
   void registerSignInRestoreAndRevoke(String role) throws Exception {
-    account(role, "piloto@example.test", true, false);
+    account(role, "piloto@example.test", false);
     Cookie initial = passwordLogin(PASSWORD);
     var authenticator = new PasskeyAuthenticator();
     var key = register(initial, authenticator, "ADMIN".equals(role));
@@ -121,8 +121,8 @@ class PasskeysContractTest {
   }
 
   @Test
-  void requiresCsrfRecoveryInvitationAndCurrentPassword() throws Exception {
-    long id = account("ADMIN", null, false, false);
+  void requiresCsrfRecoveryAndCurrentPassword() throws Exception {
+    long id = account("ADMIN", null, false);
     Cookie access = passwordLogin(PASSWORD);
     mvc.perform(get(ROOT + "/config")).andExpectAll(status().isOk(), NO_STORE, CONTRACT);
     mvc.perform(post(ROOT + "/login/options").header("Origin", ORIGIN))
@@ -132,8 +132,6 @@ class PasskeysContractTest {
     mvc.perform(registrationOptions(access, PASSWORD)).andExpect(status().isForbidden());
 
     jdbc.update("UPDATE users SET email = 'piloto@example.test' WHERE id = ?", id);
-    mvc.perform(get(ROOT).cookie(access)).andExpect(jsonPath("$.reason").value("NOT_INVITED"));
-    jdbc.update("INSERT INTO passkey_invitation (user_id) VALUES (?)", id);
     mvc.perform(registrationOptions(access, "wrong"))
         .andExpectAll(status().isForbidden(), jsonPath("$.field").value("currentPassword"));
     mvc.perform(registrationOptions(access, PASSWORD)).andExpect(status().isOk());
@@ -141,7 +139,7 @@ class PasskeysContractTest {
 
   @Test
   void requiresAFullSession() throws Exception {
-    account("ADMIN", "piloto@example.test", true, true);
+    account("ADMIN", "piloto@example.test", true);
     mvc.perform(registrationOptions(passwordLogin(PASSWORD), PASSWORD))
         .andExpect(status().isForbidden());
     mvc.perform(get(ROOT)).andExpect(status().isUnauthorized());
@@ -149,7 +147,7 @@ class PasskeysContractTest {
 
   @Test
   void checksLoginBrowserBindingExpiryOriginRpAndLocalVerification() throws Exception {
-    account("ADMIN", "piloto@example.test", true, false);
+    account("ADMIN", "piloto@example.test", false);
     var authenticator = new PasskeyAuthenticator();
     register(passwordLogin(PASSWORD), authenticator);
 
@@ -201,7 +199,7 @@ class PasskeysContractTest {
 
   @Test
   void changingThePasswordKeepsPasskeysAndInvalidatesPendingRegistration() throws Exception {
-    account("ADMIN", "piloto@example.test", true, false);
+    account("ADMIN", "piloto@example.test", false);
     Cookie original = passwordLogin(PASSWORD);
     var authenticator = new PasskeyAuthenticator();
     String id = register(original, authenticator);
@@ -229,7 +227,7 @@ class PasskeysContractTest {
 
   @Test
   void exactlyOneRequestConsumesTheSameChallenge() throws Exception {
-    account("ADMIN", "piloto@example.test", true, false);
+    account("ADMIN", "piloto@example.test", false);
     var authenticator = new PasskeyAuthenticator();
     register(passwordLogin(PASSWORD), authenticator);
     var login = beginLogin();
@@ -242,7 +240,7 @@ class PasskeysContractTest {
 
   @Test
   void resettingWhileLoginAndRegistrationAreFinishingInvalidatesBoth() throws Exception {
-    long id = account("ADMIN", "piloto@example.test", true, false);
+    long id = account("ADMIN", "piloto@example.test", false);
     Cookie old = passwordLogin(PASSWORD);
     var authenticator = new PasskeyAuthenticator();
     register(old, authenticator);
@@ -292,7 +290,7 @@ class PasskeysContractTest {
         .isZero();
   }
 
-  private long account(String role, String email, boolean invited, boolean pending) {
+  private long account(String role, String email, boolean pending) {
     Long guest = null;
     if ("GUEST".equals(role)) {
       guest = TestIds.next();
@@ -314,7 +312,6 @@ class PasskeysContractTest {
         role,
         guest,
         pending);
-    if (invited) jdbc.update("INSERT INTO passkey_invitation (user_id) VALUES (?)", userId);
     return userId;
   }
 
@@ -381,6 +378,24 @@ class PasskeysContractTest {
     assertThat(browser.getAttribute("SameSite")).isEqualTo("Lax");
     assertThat(browser.getMaxAge()).isEqualTo(300);
     return new LoginOptions(JSON.readTree(response.getContentAsString()), browser);
+  }
+
+  @Test
+  void theFirstOfferDeclinedAsksThePasswordFromThenOn() throws Exception {
+    long id = account("ADMIN", "piloto@example.test", false);
+    jdbc.update("UPDATE users SET passkey_first_offer = true WHERE id = ?", id);
+    Cookie access = passwordLogin(PASSWORD);
+
+    mvc.perform(registrationOptions(access, "no-es-la-clave"))
+        .andExpectAll(status().isOk(), CONTRACT);
+    mvc.perform(
+            post(ROOT + "/first-offer/decline")
+                .with(csrf())
+                .header("Origin", ORIGIN)
+                .cookie(access))
+        .andExpectAll(status().isNoContent(), CONTRACT, NO_STORE);
+    mvc.perform(registrationOptions(access, "no-es-la-clave"))
+        .andExpectAll(status().isForbidden(), jsonPath("$.field").value("currentPassword"));
   }
 
   private static MockHttpServletRequestBuilder registrationOptions(Cookie access, String password) {
