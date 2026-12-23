@@ -6,6 +6,7 @@ import com.tarimatwasi.quipu.auth.application.port.out.PasskeyStorePort.Credenti
 import com.tarimatwasi.quipu.auth.infrastructure.adapter.out.webauthn.SpringWebAuthnAdapter;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,6 +19,35 @@ class PasskeyVerifierTest {
   private static final Base64.Encoder BASE64 = Base64.getUrlEncoder().withoutPadding();
   private static final String HANDLE = BASE64.encodeToString(new byte[32]);
   private final SpringWebAuthnAdapter verifier = new SpringWebAuthnAdapter(RP, ORIGIN);
+
+  /**
+   * A passkey registered without transports (the PC) must still be excluded with an array: the
+   * browser rejects a null "transports" in excludeCredentials and the mobile registration fails.
+   */
+  @Test
+  void excludedCredentialsAlwaysCarryTransportsAsAnArray() throws Exception {
+    String id = BASE64.encodeToString(new byte[16]);
+    var withoutTransports = new Credential(id, "", "", 0, false, false, Set.of());
+    var withTransports =
+        new Credential(
+            BASE64.encodeToString(new byte[] {1, 2, 3}),
+            "",
+            "",
+            0,
+            false,
+            false,
+            Set.of("internal"));
+
+    ObjectNode options =
+        ceremony(
+            verifier.registrationOptions(
+                HANDLE, "Cuenta piloto", List.of(withoutTransports, withTransports)));
+    var excluded = options.path("publicKey").path("excludeCredentials");
+
+    assertThat(excluded.get(0).path("transports").isArray()).isTrue();
+    assertThat(excluded.get(0).path("transports").isEmpty()).isTrue();
+    assertThat(excluded.get(1).path("transports").get(0).asString()).isEqualTo("internal");
+  }
 
   @Test
   void acceptsAnAuthenticatorWithoutACounterAndChecksItsBinding() throws Exception {
