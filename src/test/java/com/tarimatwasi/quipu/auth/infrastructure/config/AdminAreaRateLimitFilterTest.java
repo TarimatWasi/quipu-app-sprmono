@@ -64,6 +64,22 @@ class AdminAreaRateLimitFilterTest {
   }
 
   @Test
+  void streamOpeningsHaveTheirOwnAllowanceAndDoNotUseUpTheAdministratorsRequests()
+      throws Exception {
+    var filter = limitedTo(2);
+    signIn("7");
+
+    for (int i = 0; i < 10; i++) {
+      assertThat(send(filter, "GET", "/bff/admin/changes/stream").getStatus()).isEqualTo(200);
+    }
+    assertLimited(send(filter, "GET", "/bff/admin/changes/stream"));
+
+    assertThat(send(filter, "GET", "/bff/admin/expenses").getStatus()).isEqualTo(200);
+    assertThat(send(filter, "GET", "/bff/admin/expenses").getStatus()).isEqualTo(200);
+    assertLimited(send(filter, "GET", "/bff/admin/expenses"));
+  }
+
+  @Test
   void theAllowanceIsPerUser() throws Exception {
     var filter = limitedTo(1);
     signIn("7");

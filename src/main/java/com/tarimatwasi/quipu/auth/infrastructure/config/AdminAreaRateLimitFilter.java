@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,10 +30,22 @@ final class AdminAreaRateLimitFilter extends OncePerRequestFilter {
   private static final RequestMatcher ADMIN_AREA =
       PathPatternRequestMatcher.withDefaults().matcher("/bff/admin/**");
 
+  /**
+   * The change stream is one long request, and each reconnect is a new one. Counting it with the
+   * administrator's requests let the reconnects use up the minute and answer RATE_LIMITED to the
+   * navigation, so its opening has a bucket of its own: a stream is opened a few times a minute.
+   */
+  private static final RequestMatcher CHANGE_STREAM =
+      PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/bff/admin/changes/stream");
+
+  private static final int STREAM_OPENS_PER_MINUTE = 10;
+
   private final RateLimitBuckets buckets;
+  private final RateLimitBuckets streamOpens;
 
   AdminAreaRateLimitFilter(AdminAreaRateLimitProperties properties) {
     this.buckets = new RateLimitBuckets(properties.adminRequestsPerMinute());
+    this.streamOpens = new RateLimitBuckets(STREAM_OPENS_PER_MINUTE);
   }
 
   @Override
@@ -44,7 +57,9 @@ final class AdminAreaRateLimitFilter extends OncePerRequestFilter {
         || !session.isAuthenticated()
         || session instanceof AnonymousAuthenticationToken
         || !ADMIN_AREA.matches(request)
-        || buckets.tryConsume(session.getName(), response)) {
+        || (CHANGE_STREAM.matches(request)
+            ? streamOpens.tryConsume(session.getName(), response)
+            : buckets.tryConsume(session.getName(), response))) {
       chain.doFilter(request, response);
     }
   }
