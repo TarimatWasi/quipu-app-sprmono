@@ -253,6 +253,13 @@ public class SpringWebAuthnAdapter implements WebAuthnPort {
                     credential ->
                         PublicKeyCredentialDescriptor.builder()
                             .id(Bytes.fromBase64(credential.credentialId()))
+                            // Sin transports la librería escribe "transports": null, y el navegador
+                            // del móvil rechaza esas opciones (TypeError en
+                            // parseCreationOptionsFromJSON).
+                            .transports(
+                                credential.transports().stream()
+                                    .map(AuthenticatorTransport::valueOf)
+                                    .collect(Collectors.toUnmodifiableSet()))
                             .build())
                 .toList())
         .build();
