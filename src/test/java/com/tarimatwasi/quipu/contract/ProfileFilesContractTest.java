@@ -183,7 +183,7 @@ class ProfileFilesContractTest {
 
     assertThat(base.get("spring.datasource.hikari.maximum-pool-size")).isEqualTo(10);
     assertThat(base.get("spring.datasource.hikari.connection-timeout")).isEqualTo(5000);
-    assertThat(base.get("spring.datasource.hikari.minimum-idle")).isEqualTo(0);
+    assertThat(base.get("spring.datasource.hikari.minimum-idle")).isEqualTo(1);
     assertThat(base.get("spring.datasource.hikari.idle-timeout")).isEqualTo(60000);
   }
 

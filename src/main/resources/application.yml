@@ -26,10 +26,10 @@ spring:
       # falla a los 5 s en vez de quedarse colgada. Ningún perfil los cambia.
       maximum-pool-size: 10
       connection-timeout: 5000 # ms: HikariConfig la enlaza como número, no como Duration
-      # TAR-277: sin conexiones ociosas fijas. Una conexión sin uso se cierra al minuto (antes del
-      # keepalive de Hikari, 2 min), así Neon apaga el cómputo sin tráfico (scale-to-zero) y el plan
-      # gratuito no se agota con el cómputo encendido todo el mes.
-      minimum-idle: 0
+      # Una conexión ociosa fija (TAR-277 la quitó por Neon, que apagaba el cómputo sin tráfico).
+      # Supabase no cobra cómputo por horas: solo pausa por inactividad, así que se mantiene una
+      # conexión tibia para no abrir una nueva en cada petición ni en cada chequeo de UptimeRobot.
+      minimum-idle: 1
       idle-timeout: 60000 # ms
       # TAR-207: el driver deja fuera de sus mensajes el detalle del servidor (la clave repetida o
       # la fila que falla, datos personales), así que ningún log de un error lo lleva; el nombre de

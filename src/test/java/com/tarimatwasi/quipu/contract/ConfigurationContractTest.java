@@ -71,7 +71,7 @@ class ConfigurationContractTest {
     var pool = (HikariDataSource) dataSource;
     assertThat(pool.getMaximumPoolSize()).isEqualTo(10);
     assertThat(pool.getConnectionTimeout()).isEqualTo(5_000);
-    assertThat(pool.getMinimumIdle()).isZero();
+    assertThat(pool.getMinimumIdle()).isEqualTo(1);
     assertThat(pool.getIdleTimeout()).isEqualTo(60_000);
   }
 }
