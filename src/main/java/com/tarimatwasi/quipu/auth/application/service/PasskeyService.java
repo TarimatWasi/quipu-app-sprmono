@@ -19,6 +19,7 @@ import com.tarimatwasi.quipu.auth.application.port.out.WebAuthnPort;
 import com.tarimatwasi.quipu.auth.domain.UserAccount;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -70,12 +71,14 @@ public class PasskeyService implements PasskeyUseCase {
 
   @Override
   @Transactional(noRollbackFor = CurrentPasswordMismatchException.class)
-  public Options beginRegistration(SessionProof session, String currentPassword, String name) {
+  public Options beginRegistration(
+      SessionProof session, @Nullable String currentPassword, String name) {
     requireEnabled();
     UserAccount user = fullAccount(session);
     requireEligible(user);
     if (!users.passkeyFirstOfferOpen(user.id())) {
-      login.confirmPasskeyPassword(user, currentPassword);
+      // Sin contraseña (null) cuenta como un intento fallido, igual que una contraseña errónea.
+      login.confirmPasskeyPassword(user, Objects.requireNonNullElse(currentPassword, ""));
     }
     // Reserve the handle in the challenge; persist it only if registration succeeds.
     String handle = store.handleOf(user.id()).orElseGet(ResetCodeIssuer::newCode);

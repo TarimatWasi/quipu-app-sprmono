@@ -184,6 +184,26 @@ class PasskeyServiceTest {
   }
 
   @Test
+  void theFirstOfferDoesNotNeedThePasswordAtAll() {
+    when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
+    when(users.passkeyFirstOfferOpen(USER_ID)).thenReturn(true);
+    when(store.handleOf(USER_ID)).thenReturn(Optional.of(HANDLE));
+    when(verifier.registrationOptions(HANDLE, HANDLE, List.of())).thenReturn("{}");
+
+    service.beginRegistration(SESSION, null, "Equipo");
+    verify(login, never()).confirmPasskeyPassword(any(), any());
+  }
+
+  @Test
+  void aMissingPasswordIsAWrongPasswordOnceTheOfferIsClosed() {
+    when(users.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(ACCOUNT));
+    when(users.passkeyFirstOfferOpen(USER_ID)).thenReturn(false);
+
+    service.beginRegistration(SESSION, null, "Equipo");
+    verify(login).confirmPasskeyPassword(ACCOUNT, "");
+  }
+
+  @Test
   void decliningTheFirstOfferClosesIt() {
     service.declineFirstOffer(SESSION);
 

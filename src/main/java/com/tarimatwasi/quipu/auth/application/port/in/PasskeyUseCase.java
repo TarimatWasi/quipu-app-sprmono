@@ -38,7 +38,7 @@ public interface PasskeyUseCase {
   void requireOrigin(@Nullable String origin);
 
   /** Confirms the current password and binds registration to the full session. */
-  Options beginRegistration(SessionProof session, String currentPassword, String name);
+  Options beginRegistration(SessionProof session, @Nullable String currentPassword, String name);
 
   /** Consumes the challenge, rechecks eligibility and stores a verified credential. */
   Passkey finishRegistration(SessionProof session, UUID ceremonyId, String credential);
