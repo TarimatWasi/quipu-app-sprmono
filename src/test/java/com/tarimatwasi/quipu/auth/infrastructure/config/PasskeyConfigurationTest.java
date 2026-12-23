@@ -52,6 +52,7 @@ class PasskeyConfigurationTest {
     "dev, '', https://quipu-dev.tarimatwasi.com",
     "dev, localhost, https://localhost",
     "prod, quipu-dev.tarimatwasi.com, https://quipu-dev.tarimatwasi.com",
+    "prod, quipu.tarimatwasi.com, http://quipu.tarimatwasi.com",
     "local, localhost, http://127.0.0.1:4200"
   })
   void rejectsAnRpIdThatIsNotTheHostOfTheOriginAtStartup(
