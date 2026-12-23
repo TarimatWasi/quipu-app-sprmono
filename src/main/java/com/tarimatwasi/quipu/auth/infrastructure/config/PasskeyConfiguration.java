@@ -8,8 +8,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
 /**
- * The relying party of the passkeys comes from {@code app.passkeys.rp-id}, set per profile: the
- * dev domain is temporary and comes from the environment, prod is fixed, local is localhost. This
+ * The relying party of the passkeys comes from {@code app.passkeys.rp-id}, set per profile: the dev
+ * domain is temporary and comes from the environment, prod is fixed, local is localhost. This
  * checks, at startup, that the RP ID is the host of the frontend origin.
  */
 @Configuration(proxyBeanMethods = false)
@@ -33,8 +33,7 @@ class PasskeyConfiguration {
   private static void requireConsistent(String rpId, String origin, Environment environment) {
     boolean consistent;
     if (environment.acceptsProfiles(Profiles.of("prod"))) {
-      consistent =
-          PRODUCTION_RP.equals(rpId) && origin.equals("https://" + PRODUCTION_RP);
+      consistent = PRODUCTION_RP.equals(rpId) && origin.equals("https://" + PRODUCTION_RP);
     } else if (environment.acceptsProfiles(Profiles.of("local")) && LOCAL_RP.equals(rpId)) {
       consistent = origin.equals(LOCAL_ORIGIN);
     } else {
@@ -44,7 +43,9 @@ class PasskeyConfiguration {
       throw new IllegalStateException(
           "app.passkeys.rp-id must be the host of the https frontend origin (prod: "
               + PRODUCTION_RP
-              + "; local: localhost on " + LOCAL_ORIGIN + ")");
+              + "; local: localhost on "
+              + LOCAL_ORIGIN
+              + ")");
     }
   }
 }
