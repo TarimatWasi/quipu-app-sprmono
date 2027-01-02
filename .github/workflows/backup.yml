@@ -1,0 +1,60 @@
+name: backup
+# TAR-28: Supabase Free no guarda respaldos. Cada día: volcado, restauración de prueba en un
+# Postgres vacío, cifrado y subida a R2 (backups/db/). Se descifra con la clave privada, que no
+# está en GitHub:
+#   openssl cms -decrypt -binary -inform DER -inkey quipu-backup-key.pem -in X.dump.cms -out X.dump
+on:
+  schedule:
+    - cron: '17 8 * * *' # 03:17 en Lima
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: backup
+    services:
+      check:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: check
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Volcar
+        env:
+          PGHOST: ${{ secrets.PGHOST }}
+          PGUSER: ${{ secrets.PGUSER }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+        run: >-
+          docker run --rm -e PGHOST -e PGUSER -e PGPASSWORD -e PGSSLMODE=require postgres:17
+          pg_dump -d postgres -n public -Fc --no-owner --no-privileges > db.dump
+      - name: Restaurar de prueba
+        env:
+          CHECK: ${{ job.services.check.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$CHECK" pg_restore -U postgres -d postgres --clean --if-exists \
+            --no-owner --exit-on-error < db.dump
+          tables=$(docker exec "$CHECK" psql -U postgres -tAc \
+            "select count(*) from information_schema.tables where table_schema='public'")
+          migrations=$(docker exec "$CHECK" psql -U postgres -tAc \
+            "select count(*) from flyway_schema_history where success")
+          echo "Restaurado: $tables tablas, $migrations migraciones"
+          [ "$tables" -ge 20 ] && [ "$migrations" -ge 1 ]
+      - name: Cifrar y subir
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          out="$(date -u +%F).dump.cms"
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in db.dump -out "$out" \
+            .github/backup/public.pem
+          rm db.dump
+          aws s3 cp "$out" "s3://quipu-files/backups/db/$out" --endpoint-url "$R2_ENDPOINT" --no-progress
