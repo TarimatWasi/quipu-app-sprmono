@@ -29,7 +29,10 @@ jobs:
       # QP-SPRMONO-CI-01: toda línea de producción que el PR agrega o cambia, y cada rama de ella,
       # la ejercita algún test. El piso de JaCoCo del pom cuida el total; esto, cada cambio.
       - name: Cobertura de lo que cambia
-        if: github.event_name == 'pull_request'
+        # Un pase release/* a main trae todo lo ya exigido en cada PR a development (TAR-28).
+        if: >-
+          github.event_name == 'pull_request' &&
+          !(github.base_ref == 'main' && startsWith(github.head_ref, 'release/'))
         env:
           BASE_REF: ${{ github.base_ref }}
         run: >-
