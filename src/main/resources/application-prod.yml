@@ -1,0 +1,83 @@
+# Perfil prod (SPRING_PROFILES_ACTIVE=prod, despliegue desde main): estricto. Sin defaults: si
+# falta una variable, el arranque falla en vez de correr con valores de desarrollo
+# (BE-SPR-CFG-05). La documentación de la API está apagada.
+server:
+  port: ${PORT}
+  forward-headers-strategy: native # el proxy termina TLS; respeta X-Forwarded-*
+
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+
+app:
+  passkeys:
+    rp-id: quipu.tarimatwasi.com
+  # TAR-144, TAR-9: Vercel agrega este secreto a lo que reenvía a /bff; sin él, 403. Una o dos
+  # (la vigente y la anterior, al rotar) separadas por coma. Con el secreto verificado, el límite por
+  # dirección usa X-Vercel-Forwarded-For (la IP del navegador).
+  edge:
+    required: true # un EDGE_SHARED_SECRETS vacío dejaría la API abierta: el arranque falla
+    secrets: ${EDGE_SHARED_SECRETS}
+  rate-limit:
+    client-ip-header: CF-Connecting-IP # TAR-124: Render va detrás de Cloudflare; getRemoteAddr() es un borde que cambia
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN} # origin exacto del frontend, https, sin "/" final
+  assets:
+    # TAR-316: imágenes públicas (el emblema de los correos) en el bucket público de R2 con dominio
+    # propio, aparte del despliegue de la aplicación. https, sin "/" final.
+    base-url: ${ASSETS_BASE_URL}
+  # Primer ADMIN (AdminBootstrap): solo se crea si no existe ninguno. Son las únicas variables
+  # opcionales con valor vacío por defecto: una vez creado el ADMIN ya no hacen falta.
+  admin:
+    required: true # sin ADMIN y sin ADMIN_DOCUMENT_NUMBER / ADMIN_EMAIL el arranque falla
+    document-number: ${ADMIN_DOCUMENT_NUMBER:}
+    email: ${ADMIN_EMAIL:}
+  # TAR-214: conexión propia de Flyway con el rol dueño de las tablas y rol de aplicación al que las migraciones
+  # conceden privilegios (R__application_role_privileges.sql). Opcionales: vacías, Flyway y la aplicación comparten
+  # DATABASE_URL como hasta ahora. Con FLYWAY_URL, DATABASE_URL es la del rol FLYWAY_APP_ROLE.
+  migration:
+    url: ${FLYWAY_URL:}
+    user: ${FLYWAY_USER:}
+    password: ${FLYWAY_PASSWORD:}
+    app-role: ${FLYWAY_APP_ROLE:}
+  r2:
+    account-id: ${R2_ACCOUNT_ID}
+    access-key-id: ${R2_ACCESS_KEY_ID}
+    secret-access-key: ${R2_SECRET_ACCESS_KEY}
+    endpoint: ${R2_ENDPOINT}
+    bucket-name: ${R2_BUCKET_NAME}
+  resend:
+    api-key: ${RESEND_API_KEY}
+    from-email: ${RESEND_FROM_EMAIL}
+
+# Métricas y logs por push a Grafana Cloud (ADR-F5, TAR-139). Spring Boot lee
+# OTEL_EXPORTER_OTLP_HEADERS solo (spring-boot-opentelemetry); la del endpoint es obligatoria como el
+# resto. Los logs por debajo de INFO no salen (logback-spring.xml).
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics
+  logging:
+    export:
+      otlp:
+        enabled: true
+  opentelemetry:
+    resource-attributes:
+      deployment.environment: prod
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    com.tarimatwasi: INFO
