@@ -151,11 +151,12 @@ class EnvironmentsBffControllerTest {
   }
 
   @Test
-  void aCodeWithSeparatorsIsAcceptedAndOneWithAccentsIsNot() throws Exception {
+  void aCodeWithSeparatorsOrSpanishLettersIsAccepted() throws Exception {
     create("Cabana 3-A/1.b_2", "CABIN")
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.code").value("Cabana 3-A/1.b_2"));
-    create("Caba\u00f1a 4", "CABIN")
+    create("Caba\u00f1a 4", "CABIN").andExpect(status().isCreated());
+    create("Gar\u00e7on 4", "CABIN")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.field").value("code"));
   }
