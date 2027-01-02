@@ -6,7 +6,7 @@ name: deploy
 # if del job).
 on:
   push:
-    branches: [development, main]
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
