@@ -125,6 +125,24 @@ class EdgeGateFilterTest {
   }
 
   @Test
+  void theAddressOfTheWorkerCountsOnlyWhenVercelSentNone() throws Exception {
+    MockHttpServletRequest worker = request("GET", "/bff/auth/me");
+    worker.addHeader(EdgeGateFilter.SECRET_HEADER, SECRET);
+    worker.addHeader(EdgeGateFilter.WORKER_ADDRESS_HEADER, "203.0.113.9");
+    run(gate(SECRET), worker, new MockFilterChain());
+
+    // Behind Vercel the visitor can send the Worker header: Vercel's own one wins.
+    MockHttpServletRequest vercel = request("GET", "/bff/auth/me");
+    vercel.addHeader(EdgeGateFilter.SECRET_HEADER, SECRET);
+    vercel.addHeader(EdgeGateFilter.VERCEL_ADDRESS_HEADER, "203.0.113.7");
+    vercel.addHeader(EdgeGateFilter.WORKER_ADDRESS_HEADER, "192.0.2.1");
+    run(gate(SECRET), vercel, new MockFilterChain());
+
+    assertThat(worker.getAttribute(EdgeGateFilter.CLIENT_ADDRESS)).isEqualTo("203.0.113.9");
+    assertThat(vercel.getAttribute(EdgeGateFilter.CLIENT_ADDRESS)).isEqualTo("203.0.113.7");
+  }
+
+  @Test
   void anIpv6AddressIsKept() throws Exception {
     var in = request("GET", "/bff/auth/csrf");
     in.addHeader(EdgeGateFilter.SECRET_HEADER, SECRET);

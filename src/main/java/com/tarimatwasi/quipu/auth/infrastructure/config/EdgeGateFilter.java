@@ -38,6 +38,13 @@ final class EdgeGateFilter extends OncePerRequestFilter {
   /** The header Vercel sets with the address of the browser. */
   static final String VERCEL_ADDRESS_HEADER = "X-Vercel-Forwarded-For";
 
+  /**
+   * The header the Cloudflare Worker sets with the address of the browser (TAR-390). Vercel
+   * forwards it untouched from the visitor, so it only counts when Vercel's own header is absent;
+   * the Worker removes that one.
+   */
+  static final String WORKER_ADDRESS_HEADER = "X-Quipu-Client-IP";
+
   /** Request attribute: the address of the browser, set only after the secret was verified. */
   static final String CLIENT_ADDRESS = EdgeGateFilter.class.getName() + ".CLIENT_ADDRESS";
 
@@ -88,9 +95,12 @@ final class EdgeGateFilter extends OncePerRequestFilter {
     return match;
   }
 
-  /** The first address of the Vercel header, if it looks like one; else null. */
+  /** The first address of the edge header, if it looks like one; else null. */
   private static @Nullable String browserAddress(HttpServletRequest request) {
     String value = request.getHeader(VERCEL_ADDRESS_HEADER);
+    if (value == null) {
+      value = request.getHeader(WORKER_ADDRESS_HEADER);
+    }
     if (value == null || value.isBlank()) {
       return null;
     }
