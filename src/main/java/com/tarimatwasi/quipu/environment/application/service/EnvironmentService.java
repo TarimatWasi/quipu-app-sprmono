@@ -43,11 +43,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class EnvironmentService implements ManageEnvironmentsUseCase, LockEnvironmentUseCase {
 
   /**
-   * An explicit visible alphabet, as the contract fixes it (decided 2026-10-31, TAR-237): ASCII
-   * letters and digits, and after the first character also a space, dot, underscore, slash or
-   * hyphen. Accents, blank letters such as U+3164 and zero-width characters are outside it.
+   * An explicit visible alphabet, as the contract fixes it (TAR-237): ASCII letters and digits plus
+   * the Spanish ñ, ü and accented vowels, and after the first character also a space, dot,
+   * underscore, slash or hyphen. Blank letters such as U+3164 and zero-width characters are outside
+   * it.
    */
-  private static final Pattern VALID_CODE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 ._/-]*");
+  private static final Pattern VALID_CODE =
+      Pattern.compile("[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ ._/-]*");
 
   /** Whitespace and Unicode separators (NBSP, EM SPACE...), which String.strip() leaves. */
   private static final Pattern EDGE_SPACE = Pattern.compile("^[\\p{Z}\\s]+|[\\p{Z}\\s]+$");

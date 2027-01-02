@@ -111,10 +111,10 @@ class EnvironmentServiceTest {
         .isInstanceOf(InvalidEnvironmentCodeException.class);
     assertThatThrownBy(() -> service().create(new CreateCommand("<b>1", EnvironmentKind.ROOM)))
         .isInstanceOf(InvalidEnvironmentCodeException.class);
-    // TAR-237: only ASCII letters, as the contract fixes it.
-    assertThatThrownBy(() -> service().create(new CreateCommand("Cabaña 3", EnvironmentKind.ROOM)))
+    // TAR-237: no letters beyond ASCII and the Spanish ones, as the contract fixes it.
+    assertThatThrownBy(() -> service().create(new CreateCommand("Garçon 3", EnvironmentKind.ROOM)))
         .isInstanceOf(InvalidEnvironmentCodeException.class);
-    assertThatThrownBy(() -> service().create(new CreateCommand("ÁTICO 2", EnvironmentKind.ROOM)))
+    assertThatThrownBy(() -> service().create(new CreateCommand("\u04211", EnvironmentKind.ROOM)))
         .isInstanceOf(InvalidEnvironmentCodeException.class);
     assertThatThrownBy(() -> service().create(new CreateCommand("​", EnvironmentKind.ROOM)))
         .isInstanceOf(InvalidEnvironmentCodeException.class);
@@ -128,7 +128,10 @@ class EnvironmentServiceTest {
 
   @Test
   void aCodeInTheAlphabetIsKeptAsIs() {
-    for (var code : new String[] {"201", "C1", "Cabana 3", "A-1/b_2.3", "ATICO 2"}) {
+    for (var code :
+        new String[] {
+          "201", "C1", "Cabana 3", "A-1/b_2.3", "ATICO 2", "Cabañita", "Ñandú", "Jardín ü"
+        }) {
       when(repository.insert(code, EnvironmentType.ROOM)).thenReturn(ROOM_201);
 
       service().create(new CreateCommand(code, EnvironmentKind.ROOM));

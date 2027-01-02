@@ -50,7 +50,7 @@ public class EnvironmentsBffController {
    * The code of the contract (decided 2026-10-31, TAR-237): letters, digits, space and {@code . _ /
    * -}, at least one character that is not a space.
    */
-  private static final String CODE = "^(?=.*\\S)[A-Za-z0-9 ._/-]{1,50}$";
+  private static final String CODE = "^(?=.*\\S)[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ ._/-]{1,50}$";
 
   private final ManageEnvironmentsUseCase environments;
   private final GuestNamesUseCase guests;
